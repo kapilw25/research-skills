@@ -1,6 +1,6 @@
 {
   "name": "research-skills",
-  "description": "Claude Code skills for auditing research papers before submission",
+  "description": "Claude Code skills for research papers: pre-submission audits and fast human rating",
   "owner": {
     "name": "kapilw25",
     "url": "https://github.com/kapilw25"
@@ -9,7 +9,8 @@
     {
       "name": "research-skills",
       "source": "./plugins/research-skills",
-      "description": "Paper checklist discrepancy audit and ablation coverage audit, driven by a per-project profile"
+      "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, and before/after PDF crops",
+      "version": "0.3.0"
     }
   ]
 }

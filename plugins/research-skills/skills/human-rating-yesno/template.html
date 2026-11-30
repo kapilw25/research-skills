@@ -1,0 +1,280 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* human-rating-yesno kit: yes/no questions per clip, slow playback by default, rater buttons for one shared laptop,
+   video as large as the screen allows with every question above the fold. Built by build_kit.py. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#16181b,#eceef0);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#d5d9de,#34383d);--asph:#1b1d20;--mark:#f2c200;--ok:light-dark(#1f7a3a,#5fd08a);--warn:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;margin:0}
+.gut{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--asph);color:#fff;padding-block:14px 12px}
+header .row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;justify-content:space-between}
+h1{font-size:clamp(24px,3.4vw,34px);line-height:1.05;margin:0;font-weight:800}
+.who{font-size:14px;color:#c9cdd2}
+.prog{height:8px;background:#3a3d42;border-radius:4px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--mark);transition:width .3s}
+.count{font-size:14px;color:#e4e6e9;margin-top:6px;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding-block:20px 48px}
+h2{font-size:22px;line-height:1.15;margin:0 0 8px;font-weight:800}
+p{margin:0 0 10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:18px}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.yn:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:default}
+.rate{display:grid;gap:22px}
+@media(min-width:860px){.rate{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.player{position:sticky;top:12px}}
+@media(max-width:859px){.player{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}}
+.player video{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;display:block}
+@media(max-width:859px){.player video{max-height:36vh}}
+.pctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.pctl .btn{min-height:38px;padding:4px 12px;font-size:15px}
+.legend{font-size:15px;display:inline-flex;flex-wrap:wrap;gap:4px 16px}
+.sw{display:inline-block;width:14px;height:10px;border:2.5px solid;vertical-align:middle;margin-right:5px}
+.q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.q:first-child{border-top:0;padding-top:0;margin-top:0}
+.ql{font-weight:800;font-size:19px;line-height:1.25;margin-bottom:4px}
+.qh{font-size:14px;color:var(--mute);margin-bottom:10px}
+.yns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yn{font:inherit;font-weight:800;font-size:20px;min-height:56px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.yn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+kbd{font:600 12px/1 Overpass,monospace;border:1px solid currentColor;border-radius:4px;padding:3px 5px;opacity:.7}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:2px solid var(--ink);padding-top:12px;margin-top:16px}
+.msg{font-size:15px;min-height:22px;margin-top:8px}
+.msg.err{color:var(--warn);font-weight:700}
+.msg.ok{color:var(--ok)}
+select{font:inherit;font-size:16px;min-height:40px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 8px}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 22px;margin:10px 0}
+.ex div{border-top:2px solid var(--ink);padding-top:6px}
+.raters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.raters .yn{font-size:18px;flex-direction:column;gap:2px;min-height:64px}
+.raters .yn small{font-size:13px;font-weight:600;opacity:.8}
+.yt{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;width:100%}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.owner{margin-top:28px}
+textarea{font:inherit;font-size:13px;width:100%;min-height:160px;border:1.5px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+/* rating view: video as large as the screen allows, every question above the fold */
+body.rating header{padding-block:6px}
+body.rating header h1{font-size:20px}
+body.rating .prog{margin-top:6px;height:6px}
+body.rating .count{margin-top:2px;font-size:13px}
+body.rating main{max-width:none;padding-block:10px 24px}
+@media(min-width:860px){
+  body.rating .rate{grid-template-columns:minmax(0,1fr) clamp(300px,24vw,400px);gap:18px}
+  body.rating .player video{aspect-ratio:auto;height:calc(100vh - 150px);max-height:calc((100vw - 460px)*9/16);object-fit:contain}
+  body.rating .ql{font-size:17px}
+  body.rating .qh{font-size:13px;margin-bottom:6px}
+  body.rating .q{padding-top:10px;margin-top:10px}
+  body.rating .yn{min-height:50px}
+}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+
+<header class="gut">
+  <div class="row"><h1 id="h1"></h1><span class="who" id="who">Connecting…</span></div>
+  <div class="prog" aria-hidden="true"><i id="bar"></i></div>
+  <div class="count" id="count"></div>
+</header>
+
+<main class="gut">
+<section id="intro" class="card">
+  <h2 id="ih"></h2>
+  <p id="ip"></p>
+  <div class="ex" id="qdefs"></div>
+  <p>Go with your first impression; when unsure, answer No. Keys: <kbd>Y</kbd> / <kbd>N</kbd> answer the current question and the page moves on by itself; <kbd>R</kbd> replays the clip; <kbd>←</kbd> goes back. Please do not discuss clips with the other raters until everyone is done.</p>
+  <p style="margin:14px 0 6px;font-weight:800">Who is rating? Pick your own button every time you sit down.</p>
+  <div class="raters" id="raters"></div>
+  <p style="margin-top:14px"><button class="btn pri" id="start" disabled>Pick a rater first</button> <span class="msg" id="imsg"></span></p>
+</section>
+
+<section id="rate" class="rate" hidden>
+  <div class="player">
+    <video id="vid" muted loop playsinline autoplay controls preload="auto"></video>
+    <div class="pctl"><button class="btn" id="replay">Replay</button><button class="btn" id="slow">Normal speed</button><span class="yt" id="speed"></span><button class="btn" id="switch">Switch rater</button><span class="legend" id="legend"></span></div>
+  </div>
+  <div>
+    <div id="qs"></div>
+    <div class="nav"><button class="btn" id="prev">← Previous</button><select id="jump" aria-label="Go to clip"></select></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</section>
+
+<section id="done" class="card" hidden>
+  <h2>All clips rated. Thank you.</h2>
+  <p>Your answers are saved. You can still go back and change any clip; the latest answer counts.</p>
+  <button class="btn pri" id="nextrater">Next rater</button> <button class="btn" id="review">Review my answers</button>
+</section>
+
+<section id="owner" class="owner card" hidden>
+  <h2>Owner: rater progress</h2>
+  <p class="qh">Only the owner sees this. One row per rater button under each signed-in account.</p>
+  <div class="scroll"><table><thead><tr><th>Rater</th><th>Done</th><th>Finished</th><th>Last save</th></tr></thead><tbody id="otab"><tr><td colspan="4">Press refresh.</td></tr></tbody></table></div>
+  <p style="margin-top:12px"><button class="btn" id="orefresh">Refresh</button> <button class="btn pri" id="oexport">Export answers (JSON)</button> <span class="msg" id="omsg"></span></p>
+  <textarea id="ojson" hidden readonly></textarea>
+</section>
+</main>
+
+<script type="application/json" id="cfg">__CONFIG__</script>
+<script>
+{
+const CFG = JSON.parse(document.getElementById('cfg').textContent);
+const ITEMS = CFG.items, QS = CFG.questions, RATERS = CFG.raters, SLOW = CFG.slow_rate, N = ITEMS.length;
+const $ = id => document.getElementById(id);
+const use = n => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
+const label = r => r.replace(/^rater/, 'Rater ');
+let db = null, user = null, uid = null, cur = 0, st = null, tIn = Date.now(), saving = false, rater = null;
+const all = {}; RATERS.forEach(r => all[r] = {});
+
+$('h1').textContent = CFG.title; document.title = CFG.title;
+$('ih').textContent = QS.length+' yes/no question'+(QS.length > 1 ? 's' : '')+' per clip';
+$('ip').textContent = CFG.intro;
+$('count').textContent = N+' short clips · '+QS.length+' yes/no question'+(QS.length > 1 ? 's' : '')+' each';
+QS.forEach((q, i) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (i+1)+'. '+q.label+' '; d.append(b, document.createTextNode(q.hint || '')); $('qdefs').append(d); });
+(CFG.legend || []).forEach(l => { const s = document.createElement('span'); const i = document.createElement('i'); i.className = 'sw'; i.style.borderColor = l.color; s.append(i, document.createTextNode(l.label)); $('legend').append(s); });
+const host = $('qs');
+QS.forEach((q, i) => {
+  const box = document.createElement('div'); box.className = 'q'; box.id = 'q_'+q.key;
+  const l = document.createElement('div'); l.className = 'ql'; l.textContent = (i+1)+'. '+q.label;
+  const h = document.createElement('div'); h.className = 'qh'; h.textContent = q.hint || '';
+  const yns = document.createElement('div'); yns.className = 'yns'; yns.id = 'yn_'+q.key;
+  box.append(l, h, yns); host.append(box);
+});
+
+const complete = a => a && QS.every(q => a.answers && a.answers[q.key]);
+function nDoneOf(r){ return ITEMS.filter(it => complete(all[r][it.id])).length; }
+function setProg(){ const d = rater ? nDoneOf(rater) : 0; $('bar').style.width = (100*d/N)+'%'; $('count').textContent = d+' of '+N+' clips saved'; }
+function msg(t, cls){ const m = $('msg'); m.textContent = t; m.className = 'msg '+(cls||''); }
+function drawRaters(){
+  const h = $('raters'); h.innerHTML = '';
+  RATERS.forEach(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'yn'; b.setAttribute('aria-pressed', r === rater ? 'true' : 'false');
+    const n = nDoneOf(r); const s = document.createElement('span'); s.textContent = label(r);
+    const sm = document.createElement('small'); sm.textContent = n === N ? 'done ✓' : n ? n+' of '+N+' saved' : 'not started';
+    b.append(s, sm); b.onclick = () => pickRater(r); h.append(b);
+  });
+}
+function pickRater(r){ rater = r; $('who').textContent = 'Rating as '+label(r); $('start').textContent = (nDoneOf(r) ? 'Continue as ' : 'Start as ')+label(r); $('start').disabled = !db; setProg(); drawRaters(); }
+function firstOpen(){ return QS.find(q => !st[q.key]); }
+function draw(){
+  const open = firstOpen();
+  QS.forEach(q => {
+    const h = $('yn_'+q.key); h.innerHTML = '';
+    [['yes','Yes','Y'],['no','No','N']].forEach(([v, t, k]) => {
+      const b = document.createElement('button'); b.className = 'yn'; b.type = 'button'; b.setAttribute('aria-pressed', st[q.key] === v ? 'true' : 'false');
+      const s = document.createElement('span'); s.textContent = t; const kb = document.createElement('kbd'); kb.textContent = k;
+      b.append(s, kb); b.onclick = () => answer(q.key, v); h.append(b);
+    });
+    $('q_'+q.key).style.opacity = (!open || open.key === q.key || st[q.key]) ? 1 : .55;
+  });
+}
+function answer(key, v){ st[key] = v; draw(); if (QS.every(q => st[q.key])) save(); }
+function setSpeedLabel(){ const slow = $('vid').playbackRate !== 1; $('slow').textContent = slow ? 'Normal speed' : 'Slow '+SLOW+'×'; $('speed').textContent = slow ? 'playing at '+SLOW+'× (slow)' : 'playing at normal speed'; }
+function show(i){
+  cur = Math.max(0, Math.min(N-1, i)); const it = ITEMS[cur]; const a = all[rater][it.id];
+  st = {}; QS.forEach(q => st[q.key] = (a && a.answers && a.answers[q.key]) || '');
+  const v = $('vid'); v.defaultPlaybackRate = SLOW; v.src = it.clip; v.playbackRate = SLOW; setSpeedLabel(); v.play().catch(() => {});
+  $('jump').value = String(cur); $('prev').disabled = cur === 0;
+  msg(a ? 'Saved earlier; tap an answer to change it.' : 'Clip '+(cur+1)+' of '+N+'.');
+  tIn = Date.now(); draw();
+}
+function fillJump(){
+  const j = $('jump'); j.innerHTML = '';
+  ITEMS.forEach((it, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (complete(all[rater][it.id]) ? '✓ ' : '   ')+'Clip '+(i+1); j.append(o); });
+  j.value = String(cur);
+}
+async function save(){
+  if (saving || !rater) return;
+  if (!db || !uid){ msg('Answers cannot be saved here: open the page signed in to claude.ai.', 'err'); return; }
+  const it = ITEMS[cur]; saving = true; const prev = all[rater][it.id];
+  const rec = {item_id: it.id, rater: rater, answers: Object.assign({}, st), seconds: ((prev && prev.seconds) || 0) + Math.round((Date.now()-tIn)/1000), saved_at: new Date().toISOString(), v: 3};
+  try {
+    await db.doc('answers/'+uid+'/items/'+rater+'_'+it.id).set(rec);
+    all[rater][it.id] = rec;
+    await db.doc('answers/'+uid).set({updated_at: rec.saved_at, v: 3});
+    setProg(); fillJump();
+    const d = nDoneOf(rater);
+    if (d === N){ document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); }
+    else { let k = cur+1; if (k >= N){ k = ITEMS.findIndex(x => !complete(all[rater][x.id])); if (k < 0) k = N-1; } setTimeout(() => show(k), 250); }
+  } catch (e) {
+    const c = e && e.code;
+    msg(c === 'invalid_argument' ? 'Your access cannot save answers. Ask the owner to share the page with you as “Can use”.' : 'Save failed ('+(c || 'error')+'). Tap the answer again.', 'err');
+  } finally { saving = false; }
+}
+$('prev').onclick = () => show(cur-1);
+$('jump').onchange = e => show(parseInt(e.target.value, 10));
+$('slow').onclick = () => { const v = $('vid'); v.playbackRate = v.playbackRate === 1 ? SLOW : 1; setSpeedLabel(); };
+$('replay').onclick = () => { const v = $('vid'); v.currentTime = 0; v.play().catch(() => {}); };
+$('switch').onclick = () => { document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = true; $('intro').hidden = false; rater = null; $('who').textContent = 'Pick a rater'; $('start').disabled = true; $('start').textContent = 'Pick a rater first'; setProg(); drawRaters(); window.scrollTo(0, 0); };
+$('nextrater').onclick = () => $('switch').click();
+$('review').onclick = () => { document.body.classList.add('rating'); $('done').hidden = true; $('rate').hidden = false; fillJump(); show(0); };
+$('start').onclick = () => { if (!rater) return; document.body.classList.add('rating'); $('intro').hidden = true; $('rate').hidden = false; fillJump(); const k = ITEMS.findIndex(x => !complete(all[rater][x.id])); show(k < 0 ? 0 : k); };
+document.addEventListener('keydown', e => {
+  if ($('rate').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tg = e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+  const u = e.key.toUpperCase();
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); show(cur-1); return; }
+  if (u === 'R'){ $('replay').click(); return; }
+  if (u === 'S'){ $('slow').click(); return; }
+  if (u === 'Y' || u === 'N'){ const q = firstOpen() || QS[QS.length-1]; answer(q.key, u === 'Y' ? 'yes' : 'no'); }
+});
+async function collect(){
+  const snap = await db.collection('answers').get();
+  const ids = snap.docs.map(d => d.id);
+  const ps = ids.length ? await user.profiles(ids) : {};
+  const rows = [];
+  for (const d of snap.docs){
+    const items = (await db.collection('answers/'+d.id+'/items').get()).docs.map(x => x.data()).filter(a => a && a.v === 3);
+    const by = {}; items.forEach(a => { (by[a.rater] = by[a.rater] || []).push(a); });
+    Object.keys(by).sort().forEach(r => rows.push({rater: r, account: d.id, account_name: (ps[d.id] && ps[d.id].name) || 'account', answers: by[r]}));
+  }
+  return rows;
+}
+async function ownerRefresh(){
+  const tb = $('otab'); tb.innerHTML = '';
+  try {
+    const rows = await collect();
+    if (!rows.length){ const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.textContent = 'No rater has saved anything yet.'; tr.append(td); tb.append(tr); }
+    rows.forEach(x => { const n = x.answers.filter(complete).length; const last = x.answers.map(a => a.saved_at || '').sort().pop() || '';
+      const tr = document.createElement('tr');
+      [label(x.rater)+' ('+x.account_name+')', n+' / '+N, n === N ? 'yes' : 'no', last.replace('T', ' ').slice(0, 16)].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
+      tb.append(tr); });
+    $('omsg').textContent = rows.length+' rater(s).';
+    return rows;
+  } catch (e) { $('omsg').textContent = 'Could not read answers ('+((e && e.code) || 'error')+').'; return null; }
+}
+async function ownerExport(){
+  $('omsg').textContent = 'Collecting…';
+  const rows = await ownerRefresh(); if (!rows) return;
+  const out = JSON.stringify({kit: CFG.kit_id, format: 'human-rating-yesno/v3', questions: QS.map(q => q.key), item_ids: ITEMS.map(x => x.id), exported_at: new Date().toISOString(),
+    raters: rows.map(x => ({rater: x.rater, account: x.account, answers: x.answers.map(a => ({item_id: a.item_id, answers: a.answers, seconds: a.seconds, saved_at: a.saved_at}))}))}, null, 1);
+  const ta = $('ojson'); ta.hidden = false; ta.value = out;
+  const dl = await use('downloads');
+  if (dl){ try { await dl.save({filename: CFG.kit_id+'_answers.json', data: out}); $('omsg').textContent = 'Exported '+rows.length+' rater(s); the JSON is also in the box below.'; } catch (e) { $('omsg').textContent = 'Download not saved; copy the JSON from the box below.'; } }
+  else $('omsg').textContent = 'Copy the JSON from the box below.';
+}
+$('orefresh').onclick = ownerRefresh;
+$('oexport').onclick = ownerExport;
+async function boot(){
+  const im = $('imsg');
+  const timer = setTimeout(() => { im.textContent = 'Still connecting; answers can only be saved once the page connects.'; }, 10000);
+  drawRaters();
+  user = await use('user'); db = await use('db'); uid = user ? await user.id() : null;
+  if (user){ const me = await user.me(); if (me.isOwner){ $('owner').hidden = false; } }
+  if (!db || !uid){ clearTimeout(timer); $('who').textContent = 'Not signed in'; im.textContent = 'Sign in to claude.ai to rate: answers are stored per rater.'; im.className = 'msg err'; return; }
+  try {
+    const snap = await db.collection('answers/'+uid+'/items').get();
+    snap.docs.forEach(d => { const x = d.data(); if (x && x.v === 3 && all[x.rater]) all[x.rater][x.item_id] = x; });
+  } catch (e) { im.textContent = 'Could not load earlier answers ('+((e && e.code) || 'error')+').'; }
+  clearTimeout(timer);
+  $('who').textContent = 'Pick a rater'; drawRaters();
+}
+boot();
+}
+</script>

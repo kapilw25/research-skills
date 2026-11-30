@@ -8,6 +8,8 @@ inside the project that uses it.
 |---|---|
 | `/research-skills:audit-paper-checklist-discrepancy` | per draft: checklist item, PASS/FAIL/N/A, page and line evidence, fix; plus a cross-draft table |
 | `/research-skills:audit-ablation-coverage` | experiment x draft matrix (table, figure, mention, missed, placeholder, skipped, not yet), the finished results a draft misses, and unmapped inventory |
+| `/research-skills:human-rating-yesno` | a private claude.ai rating page for short video clips (yes/no keys, 0.5x by default, one button per rater on a shared laptop, full-screen video), then agreement: yes-rates with 95% intervals, Fleiss and Cohen kappa |
+| `/research-skills:pdf-before-after` | side-by-side BEFORE / AFTER crops of two PDF versions (files or git commits): every changed region found automatically with red / green word highlights, a figure or table by caption, named spans, all pages, or two text files |
 
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed
