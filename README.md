@@ -11,6 +11,9 @@ inside the project that uses it.
 | `/research-skills:human-rating-yesno` | a private claude.ai rating page for short video clips (yes/no keys, 0.5x by default, one button per rater on a shared laptop, full-screen video), then agreement: yes-rates with 95% intervals, Fleiss and Cohen kappa |
 | `/research-skills:pdf-before-after` | side-by-side BEFORE / AFTER crops of two PDF versions (files or git commits): every changed region found automatically with red / green word highlights, a figure or table by caption, named spans, all pages, or two text files |
 | `/research-skills:venue-judge-kit` | for one target venue: the official call's facts, the 5 closest accepted papers (each confirmed on the proceedings site, joined into one PDF with start pages) and a three-step LLM-judge prompt with a Sources table; a check re-verifies URLs, weekdays, titles, start pages and venue labels |
+| `/research-skills:audit-like-a-human` | per page section: a picture, layer-1 lint rows L1-L8 (overlap, spill, small text, text dump, repeats, bars from sentences, clocks, sideways), then fresh `human-reader` agents' one-look conclusions and H1-H10 rows; a layout digest a publish gate can compare |
+| `/research-skills:audit-robotic-tone` | per sentence of an abstract (and body with `--all`): the engineering-report signals (number load, hedges, jargon, telegraph style) and a fresh judge's YES/NO veto; manual only |
+| `/research-skills:ask-user-question` | decisions as 2-4 options, recommended first, each with its pro and con judged by the project's goal; buttons while the owner is present, numbered text with a timer when away |
 
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed
@@ -27,6 +30,7 @@ claude plugin marketplace update research-skills      # pull new versions later
 ```
 
 Requirements: Python 3 (standard library only) and poppler-utils (`pdftotext`, `pdfinfo`, `pdffonts`; `pdftoppm` for page pictures).
+`audit-like-a-human` also needs Node with a scratch Playwright folder (`SHOTENV`, see its SKILL.md); nothing is installed into a project environment.
 
 ## Profiles
 
@@ -36,6 +40,9 @@ short table for people plus one ```json block the script reads. Unknown keys are
 ```text
 <your project>/.claude/skill-profiles/audit-paper-checklist-discrepancy.md   page limit, review mode, baselines, identity terms, macro rule
 <your project>/.claude/skill-profiles/audit-ablation-coverage.md             inventory sources, drafts, experiments with keywords
+<your project>/.claude/skill-profiles/audit-like-a-human.md                  accepted findings with reasons, shooter options, pages, widths
+<your project>/.claude/skill-profiles/audit-robotic-tone.md                  jargon to add or drop, names whose digits are not numbers
+<your project>/.claude/skill-profiles/ask-user-question.md                   goal, constraints, timeout, presence window, never-ask list
 ```
 
 `profiles/factorjepa/` holds a complete worked example of both.

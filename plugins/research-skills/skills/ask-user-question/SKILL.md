@@ -1,0 +1,85 @@
+---
+name: ask-user-question
+description: Route every decision that is genuinely the owner's to make (target venue, scope, which of several valid designs, a trade-off, anything hard to reverse) as a short menu of options, recommended first, each with its pro and con judged only by the project's stated goal. Ground the options in current facts first (repo, logs, WebSearch). Ask with AskUserQuestion buttons while the owner is at the screen, or as numbered text with a timer when away; on timeout run the recommended option and say so. Owner-only blockers (a credential, money, a licence) have no default. Use whenever work waits on the owner choosing, and on /ask-user-question.
+argument-hint: <what you are unsure about>
+---
+
+# /ask-user-question: decisions as options, recommended first, never a guess and never a stall
+
+**Project facts** live in the project's profile, `.claude/skill-profiles/ask-user-question.md`, one ```json block:
+
+| Key | Holds |
+|---|---|
+| `goal` | the stated goal every option is judged by (one paragraph) |
+| `constraints` | rules that are not the goal but no option may break |
+| `option_lenses` | extra one-line trade-offs every option must carry (for example a deadline or a venue) |
+| `timeout_minutes` | how long a text question waits before the recommended option runs (default 5) |
+| `presence_minutes` | the owner counts as at the screen if they wrote this recently (default 10) |
+| `away_mode` | `"text"` (numbered text plus a timer when away, default) or `"buttons"` (always buttons) |
+| `never_ask` | kinds of choice the session decides itself and reports in one line |
+
+Unknown keys are a typo: say so instead of guessing. This file holds only the method and is the same in every project.
+
+## When it fires
+
+| Ask | Do not ask |
+|---|---|
+| two or more valid paths, and the choice changes what is built next | the answer is in the repo, a config, git, a log or a doc: read it |
+| target, venue, deadline, scope, a trade-off the owner set | a recorded rule or an explicit order already decides it |
+| anything destructive, outward-facing or hard to reverse | a kind of choice listed in the profile's `never_ask` |
+| you caught yourself about to guess | "is my plan OK?" or "proceed?" |
+
+## Step 1: ground the options before asking
+
+- Read the local state the options depend on (repo files, logs, git, configs) and run 1 to 3 web searches for outside facts
+  (deadlines, page limits, versions, prices). Fetch the primary source when a snippet is not enough.
+- Every number in an option comes from something read in this session, never from memory.
+- Drop options a fact already rules out (a deadline that has passed).
+
+## Step 2: build the options from the goal
+
+- 2 to 4 options, mutually exclusive, each leading to a different next action. The recommended one is first and its label ends with
+  "(Recommended)"; it is the option that delivers the most of the profile's `goal`, not the cheapest or the fastest.
+- Each option has one pro and one con, judged only by what it does for the goal and the `constraints`. Build time, cost and
+  "needs a rebuild" are not reasons unless the owner asked for them or a hard cap would break.
+- Add each of the profile's `option_lenses` as a short line per option.
+- Not a yes-man: when the owner proposed a strategy, still offer the strongest alternatives and say plainly which is better and why.
+- Options come from the owner's goal, not from a reference tool's feature list.
+
+## Step 3: ask, the right way for who is at the screen
+
+- **Owner at the screen** (wrote within `presence_minutes`): `AskUserQuestion`, up to 4 questions per call, one decision per question,
+  recommended first. Make each question stand on its own: the owner may see only the dialog.
+- **Owner away** (`away_mode` "text"): post each decision as its own short numbered block, recommended option 1, with the line
+  "No answer in <timeout_minutes> minutes runs option 1.", and start a background timer of that length in the same turn. Keep working
+  on anything that does not depend on the answer.
+- Never hide a decision inside a status reply, a table cell or a paragraph.
+
+## Step 4: after the answer, or the timeout
+
+- Act on the answer at once and do not re-ask it. Free text the owner typed is followed literally.
+- On timeout with no owner message: run option 1 and say so in one line, with how to reverse it. A timeout is never agreement to
+  anything beyond that one option; a later answer still reverses it.
+- An explicit order ("start", "do not wait for me") is never re-gated: fix the concrete failures, then run.
+
+## Owner-only blockers have no default
+
+A credential, a login, a gated dataset, a licence, money, or a step only the owner can perform cannot be defaulted. Write one plain
+line naming what is needed and where (a credential by its variable name, never its value), and ask at most one timed question about
+what the session does meanwhile.
+
+## Shape (text mode)
+
+```
+**Decision (5 min, then option 1 runs): which order for the remaining runs?**
+1. Image runs first (Recommended): pro, their rows land sooner; con, the last row is unchanged.
+2. Keep the current order: pro, no change; con, image rows come last.
+Reply 1 or 2.
+```
+
+## Anti-patterns
+
+- Buttons while the owner is away (they block until clicked), or a text question without its timer.
+- A decision buried in prose, or a choice defaulted silently.
+- Pros and cons about effort instead of the goal.
+- Asking what the repo, a log or a search could answer.
