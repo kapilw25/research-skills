@@ -138,8 +138,12 @@ def pair_image(title, left, right, lab_l, lab_r, note_l="", note_r=""):
     canvas = Image.new("RGB", (lw + rw + 90, h + 150), "white")
     d = ImageDraw.Draw(canvas)
     d.text((30, 16), title[:90], font=fT, fill=(0, 0, 0))
-    d.text((30, 78), lab_l + note_l, font=fS, fill=RED)
-    d.text((lw + 60, 78), lab_r + note_r, font=fS, fill=GREEN)
+    # shrink the side labels until each fits over its own crop (long labels used to run into each other)
+    size = 28
+    while size > 14 and (font(size).getlength(lab_l + note_l) > lw - 10 or font(size).getlength(lab_r + note_r) > rw - 10):
+        size -= 2
+    d.text((30, 78), lab_l + note_l, font=font(size), fill=RED)
+    d.text((lw + 60, 78), lab_r + note_r, font=font(size), fill=GREEN)
     canvas.paste(left, (30, 125))
     canvas.paste(right, (lw + 60, 125))
     d.line([(lw + 45, 125), (lw + 45, h + 135)], fill=GREY, width=3)
