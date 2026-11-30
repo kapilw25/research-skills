@@ -9,8 +9,8 @@
     {
       "name": "research-skills",
       "source": "./plugins/research-skills",
-      "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, and before/after PDF crops",
-      "version": "0.3.0"
+      "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, and venue judge kits",
+      "version": "0.4.0"
     }
   ]
 }
