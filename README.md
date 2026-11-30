@@ -1,0 +1,54 @@
+# research-skills
+
+Claude Code skills for auditing research papers before submission. Each skill is generic: the method lives in the skill, and every
+project fact (page limit, drafts, where results and TODO tables live, keywords per experiment) lives in a small profile file
+inside the project that uses it.
+
+| Skill | What it prints |
+|---|---|
+| `/research-skills:audit-paper-checklist-discrepancy` | per draft: checklist item, PASS/FAIL/N/A, page and line evidence, fix; plus a cross-draft table |
+| `/research-skills:audit-ablation-coverage` | experiment x draft matrix (table, figure, mention, missed, placeholder, skipped, not yet), the finished results a draft misses, and unmapped inventory |
+
+The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
+reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed
+in the skill.
+
+## Install
+
+```bash
+# once per machine (user scope), or per project with --scope project (written to that project's .claude/settings.json)
+claude plugin marketplace add kapilw25/research-skills
+claude plugin install research-skills@research-skills
+# inside a session the same is: /plugin marketplace add kapilw25/research-skills, then /plugin install research-skills@research-skills
+claude plugin marketplace update research-skills      # pull new versions later
+```
+
+Requirements: Python 3 (standard library only) and poppler-utils (`pdftotext`, `pdfinfo`, `pdffonts`; `pdftoppm` for page pictures).
+
+## Profiles
+
+Each skill looks for `.claude/skill-profiles/<skill-name>.md` above the working directory (or takes `--profile`). The profile is a
+short table for people plus one ```json block the script reads. Unknown keys are refused, so a typo fails loudly.
+
+```text
+<your project>/.claude/skill-profiles/audit-paper-checklist-discrepancy.md   page limit, review mode, baselines, identity terms, macro rule
+<your project>/.claude/skill-profiles/audit-ablation-coverage.md             inventory sources, drafts, experiments with keywords
+```
+
+`profiles/factorjepa/` holds a complete worked example of both.
+
+## Run without Claude
+
+```bash
+python3 -I plugins/research-skills/skills/audit-paper-checklist-discrepancy/check_paper.py paper/main.tex --profile my.md
+python3 -I plugins/research-skills/skills/audit-ablation-coverage/check_coverage.py paper/main.pdf --profile my.md --root .
+```
+
+## Layout
+
+```text
+.claude-plugin/marketplace.json              marketplace "research-skills"
+plugins/research-skills/.claude-plugin/plugin.json
+plugins/research-skills/skills/<skill>/SKILL.md + script
+profiles/<project>/<skill>.md                example profiles (copy into <project>/.claude/skill-profiles/)
+```

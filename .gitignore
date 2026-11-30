@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+out*.json
+coverage_*/
+.claude/settings.local.json
+.env

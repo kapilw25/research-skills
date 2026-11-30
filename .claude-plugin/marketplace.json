@@ -1,0 +1,15 @@
+{
+  "name": "research-skills",
+  "description": "Claude Code skills for auditing research papers before submission",
+  "owner": {
+    "name": "kapilw25",
+    "url": "https://github.com/kapilw25"
+  },
+  "plugins": [
+    {
+      "name": "research-skills",
+      "source": "./plugins/research-skills",
+      "description": "Paper checklist discrepancy audit and ablation coverage audit, driven by a per-project profile"
+    }
+  ]
+}

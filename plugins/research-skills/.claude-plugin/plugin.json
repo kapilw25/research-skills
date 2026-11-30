@@ -1,0 +1,10 @@
+{
+  "name": "research-skills",
+  "version": "0.1.0",
+  "description": "Paper checklist discrepancy audit and ablation coverage audit, driven by a per-project profile",
+  "author": {
+    "name": "kapilw25"
+  },
+  "repository": "https://github.com/kapilw25/research-skills",
+  "keywords": ["research", "paper", "audit", "checklist", "ablation"]
+}
