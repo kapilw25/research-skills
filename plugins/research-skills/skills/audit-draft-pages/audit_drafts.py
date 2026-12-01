@@ -21,7 +21,7 @@ import glob, json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = {"drafts", "min_page_fill", "caption_words", "caption_allow_differ", "required_captions", "gates", "coverage", "tone"}
-CAP_MAX = 45   # words compared per caption
+CAP_MAX = 80   # words compared per caption
 CAP = re.compile(r"^\s*(Figure|Fig\.|Table|TABLE)\s+([0-9]+|[IVXL]+)\s*[.:]?\s*(.*)$")
 
 
@@ -85,7 +85,12 @@ def captions(pdf):
     return caps
 
 
-def norm(t): return re.sub(r"[^a-z0-9 ]", "", re.sub(r"-\s+", "", t.lower())).split()
+def norm(t):
+    """Caption words with case, spaces and punctuation ignored: small-caps captions (IEEE tables print 'A LL WHOLE - CHAIN')
+    and hyphen breaks compare equal to the same caption set in normal type. Returns 8-letter chunks so caption_words still works."""
+    t = re.sub(r"\b(table|tab|figure|fig)\.?\s*(\d+|[ivxl]+)\b", r"\1#", t.lower())   # templates number tables 1 or I
+    s = re.sub(r"[^a-z0-9#]", "", t)
+    return [s[i:i + 8] for i in range(0, len(s), 8)]
 
 
 def main(a):
@@ -133,7 +138,9 @@ def main(a):
     for (kind, key), mem in sorted(groups.items()):
         names = {n for n, _ in mem}
         if len(names) < 2 or any(r.search(key) for r in allow): continue
-        texts = {" ".join(norm(c["text"])) for _, c in mem}
+        flat = ["".join(norm(c["text"])) for _, c in mem]
+        n = min(min(len(f) for f in flat), 400)   # the extractor cuts captions at different lengths; compare what all copies hold
+        texts = {f[:n] for f in flat}
         if len(texts) > 1:
             fails.append(f"{kind} '{key}': caption differs across {sorted(names)}")
             rows.append(("all drafts", f"{kind} caption match", "FAIL", f"'{key}...' differs in {sorted(names)}"))
