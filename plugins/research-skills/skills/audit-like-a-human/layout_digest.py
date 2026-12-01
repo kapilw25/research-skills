@@ -4,7 +4,7 @@
 A page rebuilt often for new numbers would never pass a gate that demands pictures newer than every rebuild. This digest changes only when
 the layout changes: it is built from
   structure  every section, header, details, summary, nav, aside, figure and table (tag, id, classes) and the text of every h1-h4 and summary,
-             with digits replaced by '#', so '16 robot films' and '17 robot films' read the same;
+             with digits replaced by '#', so '16 photos' and '17 photos' read the same;
   controls   every button, input, select, textarea, video, in-page link and role=tab/button/tablist: (tag, type, role, classes, names of its data-/aria- attributes),
              as a SET (adding a row of the same kind changes nothing, a new kind of control does);
   css        the text of every <style> block, whitespace collapsed;
@@ -142,22 +142,22 @@ def changed(old, new):
 
 
 def selftest():
-    base = ("<html><head><style>.a{color:red}</style></head><body><div role='tabpanel' id='day0'><header><h1>Tables</h1></header>"
-            "<section id='d0films'><h2>Chore films</h2><details class='d0c' id='fd'><summary>16 robot films, 52 run films</summary>"
-            "<button class='c' data-chore='T1'>T1</button><button class='c' data-chore='T2'>T2</button>"
+    base = ("<html><head><style>.a{color:red}</style></head><body><div role='tabpanel' id='main'><header><h1>Tables</h1></header>"
+            "<section id='galsec'><h2>Photo gallery</h2><details class='gc' id='fd'><summary>16 photos, 52 clips</summary>"
+            "<button class='c' data-item='A'>A</button><button class='c' data-item='B'>B</button>"
             "<table><tr><td>3 of 5</td></tr></table><script type='application/json'>{\"n\":1}</script><script>var x=1;</script></details></section>"
-            "<section id='d0b'><h2>Board 7 of 40</h2><table><tr><td>a</td></tr></table></section></div></body></html>")
+            "<section id='tbl'><h2>Board 7 of 40</h2><table><tr><td>a</td></tr></table></section></div></body></html>")
     d0 = digest(base)
     cases = []
-    nums = (base.replace("16 robot films, 52 run films", "17 robot films, 53 run films").replace("3 of 5", "4 of 5").replace("7 of 40", "8 of 40")
+    nums = (base.replace("16 photos, 52 clips", "17 photos, 53 clips").replace("3 of 5", "4 of 5").replace("7 of 40", "8 of 40")
             .replace('{"n":1}', '{"n":2,"more":[1,2,3]}').replace("<tr><td>a</td></tr>", "<tr><td>a</td></tr><tr><td>b</td></tr><tr><td>c</td></tr>")
-            .replace("<button class='c' data-chore='T2'>T2</button>", "<button class='c' data-chore='T2'>T2</button><button class='c' data-chore='T3'>T3</button>"))
+            .replace("<button class='c' data-item='B'>B</button>", "<button class='c' data-item='B'>B</button><button class='c' data-item='C'>C</button>"))
     cases.append(("numbers, rows, JSON data and a repeated control kind change nothing", changed(d0, digest(nums)) == []))
-    cases.append(("a new heading changes the structure and that section", {"structure", "sec:day0/d0films"} <= set(changed(d0, digest(base.replace("<h2>Chore films</h2>", "<h2>Films of the chores</h2>"))))))
+    cases.append(("a new heading changes the structure and that section", {"structure", "sec:main/galsec"} <= set(changed(d0, digest(base.replace("<h2>Photo gallery</h2>", "<h2>Films of the chores</h2>"))))))
     cases.append(("a new kind of control changes the controls part", "controls" in changed(d0, digest(base.replace("<table><tr><td>3 of 5", "<select><option>a</option></select><table><tr><td>3 of 5")))))
     cases.append(("CSS text changes the css part", changed(d0, digest(base.replace(".a{color:red}", ".a{color:red;width:99px}"))) == ["css"]))
     cases.append(("script code changes the script part", changed(d0, digest(base.replace("var x=1;", "var x=2;"))) == ["script"]))
-    cases.append(("an untouched section keeps its digest when another changes", "sec:day0/d0b" not in changed(d0, digest(base.replace("<h2>Chore films</h2>", "<h2>Other</h2>")))))
+    cases.append(("an untouched section keeps its digest when another changes", "sec:main/tbl" not in changed(d0, digest(base.replace("<h2>Photo gallery</h2>", "<h2>Other</h2>")))))
     for name, ok in cases:
         print(("PASS " if ok else "FAIL ") + name)
     n = sum(1 for _, ok in cases if ok)
