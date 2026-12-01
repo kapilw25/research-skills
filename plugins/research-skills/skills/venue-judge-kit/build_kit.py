@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build and check a venue judge kit: 5 accepted papers + a three-step judge prompt with a Sources table.
+"""Build and check a venue judge kit: 5 or 10 accepted papers + a three-step judge prompt with a Sources table.
 
   build  kit.json -> downloads each accepted paper (official PDF), checks it is a PDF whose first page carries the title,
-         joins them in order (pdfunite), computes each paper's start page, and writes <out>/feedback/input/prompt.md
+         joins them in groups of 5 (one PDF per group, pdfunite; chat apps read about 100 pages of one PDF), computes
+         each paper's start page in its group's PDF, and writes <out>/feedback/input/prompt.md
   check  kit.json -> re-verifies a built kit without rewriting it: every URL in prompt.md answers, every weekday-dated
          deadline has the right weekday, each PDF's first page carries its title, the start pages in prompt.md match
          the combined PDF, the venue label agrees with the official record (PMLR volume, ACL Anthology id), no em dashes
@@ -10,7 +11,12 @@
 kit.json keys (all strings unless noted): paper, venue, reviewer_area, out_dir (the venue folder, relative to the
 working directory), draft_pdf, built_note, deadline, page_limit, venue_context, compute, checked,
 papers (list of {title, label, page_url, pdf_url, stem, why}), prior_reviews (list of {label, url}),
-sources (list of {what, url}); optional: scope_warning, step2_question, part_a_extra, not_used.
+sources (list of {what, url}); optional: scope_warning, step2_question, part_a_extra, not_used,
+step1_attachment and step3_attachment (markdown that replaces the default attachment lines, e.g. a private link).
+
+Every score the judges give (acceptance chance, each rubric, the total) is asked as one table of all N accepted papers
+plus the paper under review, on the same scale and rubric, with the paper's rank; a score of the paper alone is not
+asked for anywhere (owner rule, Tue Dec 1 2026: "Never an individual score should be displayed").
 
 usage: python3 -I build_kit.py build kit.json      python3 -I build_kit.py check kit.json
 Requires poppler-utils (pdfinfo, pdftotext, pdfunite). Standard library only.
@@ -28,11 +34,11 @@ from pathlib import Path
 UA = {"User-Agent": "Mozilla/5.0 (research-skills venue-judge-kit)"}
 REQUIRED = {"paper", "venue", "reviewer_area", "out_dir", "draft_pdf", "built_note", "deadline", "page_limit",
             "venue_context", "compute", "checked", "papers", "prior_reviews", "sources"}
-OPTIONAL = {"scope_warning", "step2_question", "part_a_extra", "not_used"}
+OPTIONAL = {"scope_warning", "step2_question", "part_a_extra", "not_used", "step1_attachment", "step3_attachment"}
 PAPER_KEYS = {"title", "label", "page_url", "pdf_url", "stem", "why"}
 # official record -> venue label it proves (extend when a new volume appears)
 PMLR = {"v202": "ICML 2023", "v235": "ICML 2024", "v267": "ICML 2025"}
-CALIBRATION = """Read all 5. Then write a calibration sheet I will use to judge a new paper:
+CALIBRATION = """Read all {n}. Then write a calibration sheet I will use to judge a new paper:
 1. For each paper, 3 lines: core claim, the main evidence, and what most likely got it accepted.
 2. The common bar for acceptance at this venue: framing, novelty statement, evidence level
    (models, scales, seeds, baselines, human evaluation), statistics, figures, writing tone.
@@ -51,8 +57,8 @@ def load(path):
     miss = REQUIRED - set(k)
     if bad or miss:
         sys.exit(f"FATAL kit.json: unknown keys {sorted(bad)}, missing keys {sorted(miss)}")
-    if len(k["papers"]) != 5:
-        sys.exit(f"FATAL kit.json: {len(k['papers'])} papers, the format needs exactly 5")
+    if len(k["papers"]) not in (5, 10):
+        sys.exit(f"FATAL kit.json: {len(k['papers'])} papers, the format needs 5 or 10")
     for p in k["papers"]:
         if set(p) != PAPER_KEYS:
             sys.exit(f"FATAL kit.json paper {p.get('stem')}: keys must be {sorted(PAPER_KEYS)}")
@@ -118,8 +124,14 @@ def paths(k):
     return base / "prev_acceptances" / "pdf", base / "prompt.md"
 
 
-def combined_name(k):
-    return k["papers"][0]["stem"].split("_")[0].rstrip("0123456789") + "_00_combined_5main.pdf"
+def combined_name(k, g=0):
+    """Group g's joined PDF (groups of 5 papers); group 0 keeps the original name so earlier links stay valid."""
+    base = k["papers"][0]["stem"].split("_")[0].rstrip("0123456789") + "_00_combined_5main"
+    return base + (f"_{g + 1}" if g else "") + ".pdf"
+
+
+def groups(k):
+    return [k["papers"][i:i + 5] for i in range(0, len(k["papers"]), 5)]
 
 
 def render(k, starts):
@@ -128,35 +140,52 @@ def render(k, starts):
     lines = [f"# Judge prompt: {name} for {v}", "", k["built_note"], ""]
     if k.get("scope_warning"):
         lines += [k["scope_warning"], ""]
-    lines += [f"- STEP 1 attachment: `feedback/input/prev_acceptances/pdf/{combined_name(k)}` (5 accepted papers; see Sources).",
+    n, gs = len(k["papers"]), groups(k)
+    files = ", ".join(f"`feedback/input/prev_acceptances/pdf/{combined_name(k, g)}`" for g in range(len(gs)))
+    lines += [k.get("step1_attachment") or f"- STEP 1 attachment{'s' if len(gs) > 1 else ''}: {files} ({n} accepted papers, 5 per PDF; see Sources).\n"
               "  The PDFs are papers by other authors, so they stay local and git-ignored (public repo); fetch them from the links below.",
               "- STEP 2 attachment: none (venue context only).",
-              f"- STEP 3 attachment: the {name} draft for this venue, `{k['draft_pdf']}` (not built yet).",
+              k.get("step3_attachment") or f"- STEP 3 attachment: the {name} draft for this venue, `{k['draft_pdf']}` (not built yet).",
               f"- Save each judge's answers to `{Path(k['out_dir']).name}/feedback/outputs/by_<model>/step1.md`, `step2.md`, "
-              "`step3.md` (`<model>` = chatgpt, claude, gemini).", "", "## STEP 1 (attach the combined PDF of 5 accepted papers)", "",
-              "```text", f"You are a senior reviewer for {v} in {k['reviewer_area']}. The attached PDF joins 5 papers ACCEPTED at",
+              "`step3.md` (`<model>` = chatgpt, claude, gemini).", "",
+              f"## STEP 1 (attach the {len(gs)} combined PDF{'s' if len(gs) > 1 else ''} of {n} accepted papers)", "",
+              "```text", f"You are a senior reviewer for {v} in {k['reviewer_area']}. The attached "
+              + (f"{len(gs)} PDFs join" if len(gs) > 1 else "PDF joins") + f" {n} papers ACCEPTED at",
               "this venue's main conference, in this order:"]
-    for i, (p, s) in enumerate(zip(k["papers"], starts), 1):
-        lines.append(f"({i}) {p['title']}, {p['label']} (starts page {s}; {p['page_url']})")
-    lines += ["", CALIBRATION, "```", "", "## STEP 2 (no attachment: the venue)", "", "```text",
+    i = 0
+    for g, grp in enumerate(gs):
+        if len(gs) > 1:
+            lines.append(f"PDF {g + 1} ({combined_name(k, g)}):")
+        for p in grp:
+            lines.append(f"({i + 1}) {p['title']}, {p['label']} (starts page {starts[i]}; {p['page_url']})")
+            i += 1
+    lines += ["", CALIBRATION.format(n=n), "```", "", "## STEP 2 (no attachment: the venue)", "", "```text",
               f"Next I will send one paper, \"{name}\", for {v}. Keep this venue context in mind; do not judge anything yet.",
               "Reply with one short paragraph on what its reviewers will look for first." + (" " + k["step2_question"] if k.get("step2_question") else ""),
               "", k["venue_context"], f"Format: {k['page_limit']}. Deadline: {k['deadline']}.", "```", "",
-              "## STEP 3 (attach the draft PDF; the draft is not built yet)", "", "```text",
+              "## STEP 3 (attach the draft PDF" + ("" if k.get("step3_attachment") else "; the draft is not built yet") + ")", "", "```text",
               f"Now judge the attached {name} draft for {v}. Use your Step 1 calibration sheet as the bar.", "",
               "Rules: be specific and honest. Cite page, section, table, figure or quoted sentence for every",
               "point. Do not invent results the paper does not contain. Any suggestion must be doable before",
               f"the deadline ({k['deadline']}) and fit the page limit ({k['page_limit']}); say what to cut for anything you add.",
               k["compute"], "",
-              f"PART A. Acceptance probability: one number (0 to 100%) at {v}, one paragraph why"
+              f"SCORING RULE for Parts A to C: never give a {name} score on its own. Every score is one table of all",
+              f"{n + 1} papers ({n} accepted papers from Step 1, numbered as there, plus {name} as paper {n + 1}), on the same",
+              f"scale and the same rubric, each accepted paper scored as if it were submitted to {v} today, with {name}'s",
+              f"rank (1 = best) among the {n + 1}.", "",
+              f"PART A. Acceptance probability (0 to 100%) at {v}: one table, paper | probability | one-line why, all",
+              f"{n + 1} papers, then {name}'s rank of {n + 1}; one paragraph on why {name} sits there"
               + (f"; {k['part_a_extra']}" if k.get("part_a_extra") else "") + "; the 3 things most likely to make a reviewer",
               "reject, and the 3 strongest points.", "",
               f"PART B. Ten rubrics: choose the 10 that {v} reviewers weigh most for this paper (justify each in one",
-              "line). Table: rubric | why it matters here | score /10 | evidence (page/section) | the one change that adds",
-              "the most. Total /100, compared with the 5 accepted papers.", "",
-              "PART C. Improvements before the deadline: up to 5, ranked by expected score gain. For each:",
+              f"line). Score table: one row per rubric plus a Total /100 row, one column per paper (all {n + 1}), score /10",
+              f"each, and a last column with {name}'s rank of {n + 1} on that row. Then a second table without scores:",
+              f"rubric | why it matters here | {name} evidence (page/section) | the accepted paper that does it best and how",
+              "| the one change that adds the most.", "",
+              "PART C. Improvements before the deadline: up to 5, ranked by expected gain. For each:",
               "what it shows, what it needs (existing numbers, re-analysis, or a new run with model, data and",
-              "GPU hours), where it goes, which rubric it raises and by how much; plus what to CUT.", "",
+              f"GPU hours), where it goes, which rubric it raises and how {name}'s rank of {n + 1} on that rubric",
+              "would move (no lone score); plus what to CUT.", "",
               "PART D. Tone audit: every line that reads as negative, self-critical, or an engineering report",
               "instead of a research paper leading with its contribution. Table: # | page/section | quoted",
               "original | problem | rewrite. Rewrites keep every fact and number true (never remove an",
@@ -176,25 +205,46 @@ def render(k, starts):
     return text
 
 
+def lone_score_fails(text, k):
+    """Owner rule (Tue Dec 1 2026): no score of the paper on its own; every scale lists all N accepted papers + the paper."""
+    n, name, fails = len(k["papers"]), k["paper"], []
+    for bad, why in ((r"one number \(0 to 100%\)", "Part A asks for one lone acceptance number"),
+                     (r"\| score /10 \|", "Part B asks for a lone score column"),
+                     (r"Total /100, compared with", "Part B asks for a lone total"),
+                     (r"raises and by how much", "Part C asks for a lone score gain")):
+        if re.search(bad, text):
+            fails.append(f"lone score: {why}")
+    for part in ("PART A.", "PART B.", "PART C."):
+        body = text.split(part, 1)[1].split("PART ", 1)[0] if part in text else ""
+        if f"{n + 1}" not in body:
+            fails.append(f"lone score: {part} does not name all {n + 1} papers ({n} accepted + {name})")
+    if f"never give a {name} score on its own" not in text:
+        fails.append("lone score: the SCORING RULE line is missing")
+    return fails
+
+
 def build(k):
     pdfdir, prompt = paths(k)
     pdfdir.mkdir(parents=True, exist_ok=True)
     (Path(k["out_dir"]) / "feedback" / "outputs").mkdir(parents=True, exist_ok=True)
-    files, starts, s = [], [], 1
-    for p in k["papers"]:
-        f = pdfdir / f"{p['stem']}.pdf"
-        if not (f.exists() and f.read_bytes()[:5] == b"%PDF-"):
-            f.write_bytes(pdf_from(p["pdf_url"]))
-        if not title_on_page1(f, p["title"]):
-            sys.exit(f"FATAL {f.name}: page 1 does not carry the title '{p['title']}' (wrong PDF?)")
-        files.append(str(f))
-        starts.append(s)
-        n = pages(f)
-        print(f"  {f.name}: starts page {s}, {n} pages")
-        s += n
-    subprocess.run(["pdfunite", *files, str(pdfdir / combined_name(k))], check=True)
+    starts = []
+    for g, grp in enumerate(groups(k)):
+        files, s = [], 1
+        for p in grp:
+            f = pdfdir / f"{p['stem']}.pdf"
+            if not (f.exists() and f.read_bytes()[:5] == b"%PDF-"):
+                f.write_bytes(pdf_from(p["pdf_url"]))
+            if not title_on_page1(f, p["title"]):
+                sys.exit(f"FATAL {f.name}: page 1 does not carry the title '{p['title']}' (wrong PDF?)")
+            files.append(str(f))
+            starts.append(s)
+            n = pages(f)
+            print(f"  {f.name}: starts page {s} of {combined_name(k, g)}, {n} pages")
+            s += n
+        subprocess.run(["pdfunite", *files, str(pdfdir / combined_name(k, g))], check=True)
+        print(f"  {combined_name(k, g)}: {s - 1} pages")
     prompt.write_text(render(k, starts))
-    print(f"wrote {prompt} and {pdfdir / combined_name(k)} ({s - 1} pages)")
+    print(f"wrote {prompt}")
     print(f"add to .gitignore: {pdfdir}/")
 
 
@@ -213,8 +263,9 @@ def check(k):
         day = datetime.datetime.strptime(f"{m.group(2)} {m.group(3)} {m.group(4)}", "%b %d %Y").strftime("%a")
         if day != m.group(1):
             fails.append(f"weekday wrong: '{m.group(0)}' is a {day}")
-    s = 1
     for i, p in enumerate(k["papers"], 1):
+        if (i - 1) % 5 == 0:
+            s = 1
         f = pdfdir / f"{p['stem']}.pdf"
         if not f.exists():
             fails.append(f"missing PDF {f}")
@@ -229,6 +280,7 @@ def check(k):
         s += pages(f)
     if "—" in text:
         fails.append("prompt.md holds an em dash")
+    fails += lone_score_fails(text, k)
     print("\n".join(["FAIL " + x for x in fails]) if fails else "PASS: every check")
     sys.exit(1 if fails else 0)
 

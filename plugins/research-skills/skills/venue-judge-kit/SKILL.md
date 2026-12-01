@@ -1,6 +1,6 @@
 ---
 name: venue-judge-kit
-description: Build a judge kit for submitting a paper to a new venue (a conference main track, a workshop, a journal) - the official call's facts (deadlines with weekdays, page limit, review process, dual-submission and workshop rules), the 5 accepted papers at that venue closest to the paper (each confirmed on the official proceedings site, downloaded and joined into one PDF with start pages), and a three-step prompt for LLM judges (calibrate on the 5 papers, take in the venue context, then judge the draft in Parts A to E against the paper's earlier official reviews), with a Sources table. A script builds the kit from a kit.json and re-checks it for hallucinations (every URL answers, weekdays match dates, each PDF's page 1 carries its title, start pages match, venue labels agree with PMLR volumes and ACL Anthology ids, no em dashes). Use when the owner picks a new target venue, asks for "prev acceptances", "calibration papers", "judge prompt", "similar accepted papers" or "kit like the one for <other project>", and before running ChatGPT, Claude or Gemini judges on a draft.
+description: Build a judge kit for submitting a paper to a new venue (a conference main track, a workshop, a journal) - the official call's facts (deadlines with weekdays, page limit, review process, dual-submission and workshop rules), the 5 or 10 accepted papers at that venue closest to the paper (each confirmed on the official proceedings site, downloaded and joined 5 per PDF with start pages), and a three-step prompt for LLM judges (calibrate on the accepted papers, take in the venue context, then judge the draft in Parts A to E against the paper's earlier official reviews), with a Sources table. A script builds the kit from a kit.json and re-checks it for hallucinations (every URL answers, weekdays match dates, each PDF's page 1 carries its title, start pages match, venue labels agree with PMLR volumes and ACL Anthology ids, no em dashes). Use when the owner picks a new target venue, asks for "prev acceptances", "calibration papers", "judge prompt", "similar accepted papers" or "kit like the one for <other project>", and before running ChatGPT, Claude or Gemini judges on a draft.
 argument-hint: <paper> <venue> [kit.json]
 ---
 
@@ -33,7 +33,7 @@ Fetch the venue's own call page (curl, or the web-fetch agent) and copy, with th
 
 Write dates with weekdays ("Thu Jan 14, 2027"): the check recomputes each weekday from the date.
 
-## Step 2: find the 5 closest accepted papers (search, then verify each)
+## Step 2: find the 5 (or 10) closest accepted papers (search, then verify each)
 
 1. Name the paper's facets: method family, data or domain, evaluation style, framing (for example "self-supervised video
    world model", "pedestrians under occlusion", "robustness diagnostics", "dataset release").
@@ -52,7 +52,7 @@ Write dates with weekdays ("Thu Jan 14, 2027"): the check recomputes each weekda
 Keys (`build_kit.py` refuses unknown or missing keys): `paper`, `venue`, `reviewer_area`, `out_dir` (the venue folder),
 `draft_pdf`, `built_note`, `deadline`, `page_limit`, `venue_context` (review process, what reviewers look for, the paper's
 history: earlier versions, preprints, rejections, and any mismatch between a preprint and the current method), `compute`
-(what GPU work the judges may propose, with measured hours), `checked` (date), `papers` (exactly 5:
+(what GPU work the judges may propose, with measured hours), `checked` (date), `papers` (5 or 10, joined 5 per PDF because chat apps read only about 100 pages of one PDF:
 `title`, `label` like "ICML 2025", `page_url` official record, `pdf_url`, `stem` like `icml25_02_dino_wm`, `why`),
 `prior_reviews` (`label`, `url`), `sources` (`what`, `url`); optional `scope_warning`, `step2_question`, `part_a_extra`,
 `not_used`.
@@ -66,6 +66,15 @@ python3 -I $S check <venue folder>/feedback/input/kit.json    # hallucination ch
 `build` follows a proceedings HTML page to its PDF link (PMLR serves PDFs from GitHub), so `pdf_url` may be the paper's
 proceedings page. It reuses PDFs already on disk.
 
+## Every score is ranked against the accepted papers (owner rule, Tue Dec 1 2026)
+
+The owner: "Never an individual score should be displayed. Always 10+1 = 11 graders, on each scale, on each rubric."
+The prompt therefore never asks for a score of the paper alone. Part A (acceptance chance), Part B (each of the 10
+rubrics and the total /100) and Part C (what an improvement moves) are tables of all N accepted papers plus the paper,
+on the same scale and rubric, each accepted paper scored as if submitted today, with the paper's rank of N+1.
+`step1_attachment` and `step3_attachment` (optional) replace the default attachment lines, for a private link or a
+built draft.
+
 ## Step 4: hallucination audit before anything is shared
 
 `check` must print `PASS: every check`. Then read the prompt once yourself for what a script cannot see:
@@ -77,7 +86,7 @@ proceedings page. It reuses PDFs already on disk.
 
 ## Step 5: deliver
 
-Add the PDF folder to `.gitignore`, commit `kit.json` and `prompt.md`, and give the owner: the 5 papers with venue and
+Add the PDF folder to `.gitignore`, commit `kit.json` and `prompt.md`, and give the owner: the papers with venue and
 why each is similar, the dropped candidates, the venue facts with the call's link, the scope risk if any, and the
 commit-pinned link of `prompt.md`. The owner pastes Steps 1 to 3 into each judge and saves the answers under
 `feedback/outputs/by_<model>/`.
