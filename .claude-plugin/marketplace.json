@@ -10,7 +10,7 @@
       "name": "research-skills",
       "source": "./plugins/research-skills",
       "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks and goal-first decision questions",
-      "version": "0.5.0"
+      "version": "0.6.0"
     }
   ]
 }
