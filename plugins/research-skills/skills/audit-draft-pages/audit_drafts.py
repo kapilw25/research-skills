@@ -117,7 +117,8 @@ def main(a):
         rows.append((name, "blank or near-empty page", "FAIL" if thin else "PASS", f"pages {thin}" if thin else f"{len(f)} pages, fill {f}"))
         if thin: fails.append(f"{name}: near-empty page(s) {thin}")
         caps = captions(pdf); per[name] = caps
-        req = [r for r in prof.get("required_captions", []) if not any(re.search(r, c["text"], re.I) for c in caps)]
+        full = re.sub(r"\s+", " ", subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout)   # long captions run past CAP_MAX
+        req = [r for r in prof.get("required_captions", []) if not any(re.search(r, c["text"], re.I) for c in caps) and not re.search(r, full, re.I)]
         rows.append((name, "required figures and tables", "FAIL" if req else "PASS", f"missing {req}" if req else f"{len(caps)} captions"))
         if req: fails.append(f"{name}: missing required caption(s) {req}")
         for g in prof.get("gates", []):
