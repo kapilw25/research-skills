@@ -14,6 +14,7 @@ inside the project that uses it.
 | `/research-skills:audit-like-a-human` | per page section: a picture, layer-1 lint rows L1-L8 (overlap, spill, small text, text dump, repeats, bars from sentences, clocks, sideways), then fresh `human-reader` agents' one-look conclusions and H1-H10 rows; a layout digest a publish gate can compare |
 | `/research-skills:audit-robotic-tone` | per sentence of an abstract (and body with `--all`): the engineering-report signals (number load, hedges, jargon, telegraph style) and a fresh judge's YES/NO veto; manual only |
 | `/research-skills:ask-user-question` | decisions as 2-4 options, recommended first, each with its pro and con judged by the project's goal; buttons while the owner is present, numbered text with a timer when away |
+| `/research-skills:gpu-watchdog` | every 15 minutes, one line on a rented GPU box (utilization sampled over 30 s, memory, power, jobs running and queued, failed exits, stalls, disk) and a verdict; below the target utilization the session starts queued work in a parallel lane and pushes the line to the owner's phone |
 
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed

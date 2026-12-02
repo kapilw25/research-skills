@@ -1,7 +1,7 @@
 {
   "name": "research-skills",
-  "version": "0.6.3",
-  "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks and goal-first decision questions",
+  "version": "0.7.0",
+  "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks, goal-first decision questions and a GPU utilization watchdog",
   "author": {
     "name": "kapilw25"
   },
@@ -14,6 +14,7 @@
     "calibration",
     "checklist",
     "decision",
+    "gpu",
     "human-rating",
     "inter-rater-agreement",
     "judge",
@@ -23,6 +24,8 @@
     "research",
     "screenshot",
     "tone",
-    "venue"
+    "utilization",
+    "venue",
+    "watchdog"
   ]
 }
