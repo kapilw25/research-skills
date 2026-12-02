@@ -27,7 +27,7 @@ python3 -I <this skill's folder>/gpu_watch.py [--json out.json]     # from the p
 |---|---|---|
 | IDLE | no compute process | start the next queued job; if the queue is empty, queue the next highest-RoI job or tell the owner the box can stop |
 | LOW | average utilization under `min_util` over the window | with ≥20 GB free and jobs queued: start the next job in a new parallel lane; for jobs not yet started: larger per-device batch at the same effective batch, more DataLoader workers, SDPA or FlashAttention, batched generation |
-| FAILED | a lane status line `EXIT=<non-zero>` | read that job's log, fix the cause, requeue it |
+| FAILED | a lane status line `EXIT=<non-zero>`, or a finished job's log (named in its EXIT line) holding a Python `Traceback` | read that job's log, fix the cause, requeue it, rename the log to `<name>.failed_handled` |
 | STALL | no log written for `stall_min` minutes while jobs run | read the running job's log for a hang |
 | DISK | free disk under `disk_min_gb` | free old checkpoints and caches before jobs crash |
 | UNREACHABLE | ssh fails | check whether the box is still running; tell the owner |
@@ -45,6 +45,8 @@ two checks. The push is one line under 200 characters, leading with the cause an
 ## Step 4: lanes (how the queue should look)
 
 A queue is one or more lanes; each lane runs its jobs one after another and appends `START n task name` and `EXIT=<code> n task name`
-to its status file, so a failure is visible and the lane moves on. Start a new lane instead of waiting whenever memory allows: three
+to its status file, so a failure is visible and the lane moves on. Save the exit code before anything else on the next line:
+`eval "$cmd" > $log 2>&1; rc=$?`, then `echo "$(date) EXIT=$rc ..."`. Writing `echo "$(date) EXIT=$?"` records the exit code of
+`date`, so every job reads 0 (a crashed judge was logged EXIT=0 on Dec 2 2026; the Traceback check above caught it). Start a new lane instead of waiting whenever memory allows: three
 8B LoRA trainings or evaluations fit in 96 GB and together keep the card near 100%. A job that needs another job's output waits for
 that output file at the start of its line, not for the whole lane.
