@@ -14,13 +14,17 @@ the current directory upward), names the box and its queue:
    "lane_status_glob": "/workspace/lane*_status.txt",   # lines 'START n task name' and 'EXIT=<code> n task name'
    "lane_jobs_glob": "/workspace/lane*.txt",            # one job per line; a lane file and its status file share a stem
    "log_dir": "/workspace/project/logs",                # newest file here = last sign of life
-   "stall_min": 20, "disk_min_gb": 15}
+   "stall_min": 20, "disk_min_gb": 15,
+   "alert_util": 25, "alert_minutes": 15,             # phone alert only when every sample of the last 15 min is under 25%
+   "util_log": "/workspace/gpu_util.log"}             # a sampler on the box appends "<epoch> <util>" every 30 s (started if missing)
 
   python3 -I gpu_watch.py [--profile FILE] [--json OUT]      exit 0 = OK, 2 = the session must act
+  The session acts on every ACT verdict; it pushes to the owner's phone only when PHONE ALERT is YES.
 """
 import glob, json, os, re, subprocess, sys
 
-KEYS = {"host", "port", "user", "sample_seconds", "min_util", "lane_status_glob", "lane_jobs_glob", "log_dir", "stall_min", "disk_min_gb"}
+KEYS = {"host", "port", "user", "sample_seconds", "min_util", "lane_status_glob", "lane_jobs_glob", "log_dir", "stall_min", "disk_min_gb",
+        "alert_util", "alert_minutes", "util_log"}
 
 
 def find_profile(start):
@@ -44,6 +48,9 @@ def load_profile(path):
 
 
 REMOTE = r"""
+tmux has-session -t gpu_util_sampler 2>/dev/null || tmux new-session -d -s gpu_util_sampler \
+  "while true; do echo \$(date +%s) \$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1) >> {util_log}; sleep 30; done"
+now=$(date +%s); echo "WINDOW $(awk -v t=$((now - {alert_s})) '$1 >= t {{print $2}}' {util_log} 2>/dev/null | tr "\n" " ")"
 n=$(( {secs} / 2 )); u=""
 for i in $(seq 1 $n); do u="$u $(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1)"; sleep 2; done
 echo "UTIL$u"
@@ -60,7 +67,9 @@ d="{log_dir}"; [ -d "$d" ] && echo "LOGAGE $(( ( $(date +%s) - $(stat -c %Y "$(l
 def main(a):
     prof = load_profile(a[a.index("--profile") + 1] if "--profile" in a else find_profile(os.getcwd()))
     secs = int(prof.get("sample_seconds", 30)); low = float(prof.get("min_util", 85))
-    cmd = REMOTE.format(secs=secs, status_glob=prof.get("lane_status_glob", "/nonexistent"),
+    alert_util, alert_min = float(prof.get("alert_util", 25)), int(prof.get("alert_minutes", 15))
+    util_log = prof.get("util_log", "/workspace/gpu_util.log")
+    cmd = REMOTE.format(secs=secs, alert_s=alert_min * 60, util_log=util_log, status_glob=prof.get("lane_status_glob", "/nonexistent"),
                         jobs_glob=prof.get("lane_jobs_glob", "/nonexistent"), log_dir=prof.get("log_dir", "/nonexistent"))
     r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(prof["port"]), f"{prof['user']}@{prof['host']}", cmd],
                        capture_output=True, text=True, timeout=secs + 60)
@@ -79,6 +88,9 @@ def main(a):
     queued = sum(max(n - d - 1, 0) for _, n, d in lanes)   # minus the job each lane is running
     age = int((re.search(r"^LOGAGE (\d+)", out, re.M) or [0, "0"])[1])
     avg = sum(util) / len(util)
+    win = [int(x) for x in (re.search(r"^WINDOW(.*)$", out, re.M) or [0, ""])[1].split()]
+    full = len(win) >= 0.8 * alert_min * 2            # at least 80% of the 30-s samples of the window are on disk
+    phone = full and max(win) < alert_util
     free_gb = (mem_total - mem_used) / 1024
     problems, actions = [], []
     if not procs:
@@ -107,12 +119,14 @@ def main(a):
     for f, n, d in lanes:
         print(f"  lane {os.path.basename(f)}: {d} of {n} jobs finished")
     print("VERDICT: " + ("OK" if not problems else "ACT"))
+    print(f"PHONE ALERT: {'YES' if phone else 'no'} (last {alert_min} min: {len(win)} samples"
+          + (f", max {max(win)}%" if win else "") + f"; alert when every sample is under {alert_util:.0f}%)")
     for x in actions:
         print("  ACTION: " + x)
     if "--json" in a:
         json.dump({"util": util, "avg": avg, "mem_used_mb": mem_used, "mem_total_mb": mem_total, "power_w": power, "procs": procs,
                    "disk_gb": disk, "failed": failed, "lanes": lanes, "queued": queued, "log_age_min": age, "problems": problems,
-                   "actions": actions, "line": line}, open(a[a.index("--json") + 1], "w"), indent=1)
+                   "actions": actions, "line": line, "phone_alert": phone, "window": win}, open(a[a.index("--json") + 1], "w"), indent=1)
     return 2 if problems else 0
 
 

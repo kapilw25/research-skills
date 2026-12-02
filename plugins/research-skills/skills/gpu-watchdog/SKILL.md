@@ -34,11 +34,13 @@ python3 -I <this skill's folder>/gpu_watch.py [--json out.json]     # from the p
 
 Never kill or restart a running GPU job to raise utilization without the owner's OK: add work beside it instead.
 
-## Step 3: tell the owner (every firing)
+## Step 3: tell the owner (only when the GPU is really down)
 
-Send the status line as a push notification to the owner's phone, one line, under 200 characters, leading with the verdict when it is
-not OK (`LOW 41%: started laneC (greedy decoding); 3 jobs, 58/96 GB`). When the verdict is OK, send the plain line
-(`GPU 97% · 60/96 GB · 3 jobs · 18 queued`). Then one line in the chat; no report.
+The session acts on every ACT verdict, but it pushes to the owner's phone **only when the script prints `PHONE ALERT: YES`**: every
+30-second sample of the last `alert_minutes` (default 15) is under `alert_util` (default 25%). A sampler on the box (tmux session
+`gpu_util_sampler`, started by the script if missing) appends `<epoch> <util>` to `util_log`, so a 15-minute drop is seen even between
+two checks. The push is one line under 200 characters, leading with the cause and what the session did
+(`GPU under 25% for 15 min: laneC idle after a failed job, requeued; now 2 jobs`). Otherwise: one line in the chat, no push.
 
 ## Step 4: lanes (how the queue should look)
 
