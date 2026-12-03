@@ -98,7 +98,9 @@ def main(argv):
     prof_path = argv[argv.index("--profile") + 1] if "--profile" in argv else find_profile(os.getcwd())
     if not prof_path: raise SystemExit("no .claude/skill-profiles/knowledge-base.md above the working directory (or pass --profile)")
     P = load_profile(prof_path); root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(prof_path))))
-    folder = os.path.join(root, P["folder"]); check_only = "--check-only" in argv
+    folder = os.path.join(root, P["folder"]); gate = "--gate" in argv; check_only = "--check-only" in argv or gate
+    # --gate (owner Wed Dec 2 2026, rule to code): the fast refusal a draft build or a site push runs on every update: one copy, each open
+    # draft's log reads only from the folder, every shipped picture from the folder; no update, no build, no network, no staleness test
     rows, fails = [], []
 
     def row(step, what, verdict, detail=""):
@@ -175,7 +177,7 @@ def main(argv):
         if built == "rebuilt" and not bad:
             built_rec[d["name"]] = {os.path.relpath(p, root): sha(p) for p in tex | gfx if os.path.isfile(p) and inside(p, folder)}
             json.dump(built_rec, open(built_f, "w"), indent=1)
-        v = "FAIL" if bad or built.startswith("STALE") else "PASS"
+        v = "FAIL" if bad or (built.startswith("STALE") and not gate) else "PASS"
         row("3 drafts", d["name"], v, f"{built}; {n} figure/table/number files, all from the folder" if not bad else f"{len(bad)} read from outside: " + ", ".join(bad[:6]))
 
     # 4 SITES
@@ -190,7 +192,7 @@ def main(argv):
         bad = [a for a, b in pairs if a.lower().endswith(media) and not any(fnmatch.fnmatch(a, x) for x in mf.get("except", [])) and not inside(os.path.join(base, a), folder)]
         row("4 sites", os.path.basename(mf["file"]), "PASS" if not bad else "FAIL", f"{len(pairs)} shipped files; every picture and table from the folder" if not bad else f"{len(bad)} shipped from outside: " + ", ".join(bad[:6]))
     fetched = set()
-    for rf in P.get("repo_files", []):
+    for rf in ([] if gate else P.get("repo_files", [])):
         repo = rf["repo"]; p = os.path.join(repo, rf["path"]); item = os.path.join(folder, rf["item"])
         if repo not in fetched: run("git fetch -q", repo, 120); fetched.add(repo)   # a push through a token URL leaves the tracking ref stale
         if not os.path.isfile(p): row("4 sites", rf["path"], "FAIL", f"missing in {repo}"); continue
@@ -198,7 +200,7 @@ def main(argv):
         pushed = not st and ahead.strip() == "0"
         row("4 sites", rf["path"], "PASS" if same and pushed else "FAIL", "same bytes as the folder, pushed" if same and pushed else ("differs from " + rf["item"] if not same else "not pushed yet"))
     grace = P.get("grace_min", 20)
-    for lf in P.get("live_files", []):
+    for lf in ([] if gate else P.get("live_files", [])):
         item = os.path.join(folder, lf["item"])
         try:
             req = urllib.request.Request(lf["url"] + ("&" if "?" in lf["url"] else "?") + f"nocache={int(time.time())}", headers={"Cache-Control": "no-cache"})
@@ -207,7 +209,7 @@ def main(argv):
         if got == sha(item): row("4 sites", lf["url"], "PASS", "live bytes = the folder's " + lf["item"]); continue
         young = time.time() - os.path.getmtime(item) < grace * 60 or published_now   # a push this run: the host serves it within minutes
         row("4 sites", lf["url"], "PENDING" if young else "FAIL", "live copy differs from " + lf["item"] + (" (just changed or pushed; the next run must see it)" if young else ""))
-    for c in P.get("checks", []):
+    for c in ([] if gate else P.get("checks", [])):
         rc, out = run(c, root, 1500)
         row("4 sites", c.split()[-1] if c.split() else c, "PASS" if rc == 0 else "FAIL", out.splitlines()[-1][:160] if out else f"exit {rc}")
 
