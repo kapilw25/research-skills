@@ -47,6 +47,21 @@ two checks. The push is one line under 200 characters, leading with the cause an
 A queue is one or more lanes; each lane runs its jobs one after another and appends `START n task name` and `EXIT=<code> n task name`
 to its status file, so a failure is visible and the lane moves on. Save the exit code before anything else on the next line:
 `eval "$cmd" > $log 2>&1; rc=$?`, then `echo "$(date) EXIT=$rc ..."`. Writing `echo "$(date) EXIT=$?"` records the exit code of
-`date`, so every job reads 0 (a crashed judge was logged EXIT=0 on Dec 2 2026; the Traceback check above caught it). Start a new lane instead of waiting whenever memory allows: three
+`date`, so every job reads 0 (a crashed judge was logged EXIT=0 on Dec 2 2026; the Traceback check above caught it).
+
+A job that needs memory waits for it through ONE shared start lock, never through its own check: two lanes that each poll
+`nvidia-smi` for free memory see the same free gigabytes at the same moment, both start, and both run out of memory (two judges
+on Dec 3 2026). The waiter takes `flock` on a lock file, waits until enough memory is free, and leaves the lock held a few minutes
+after the go so the started job can load its model before the next waiter measures:
+
+```bash
+# wait_gpu.sh NEED_MIB
+exec 9>/workspace/gpu_start.lock; flock 9
+until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)" -gt "$1" ]; do sleep 60; done
+nohup sleep 240 >/dev/null 2>&1 &     # inherits fd 9: the lock stays held 4 more minutes
+```
+
+A job line then reads `task|name|/workspace/wait_gpu.sh 24000 && python -u ...`. Size the need from the job's load peak, not its
+steady state (an 8B LoRA trainer settles at 22 GB but needs about 30 GB while it loads and merges its parents). Start a new lane instead of waiting whenever memory allows: three
 8B LoRA trainings or evaluations fit in 96 GB and together keep the card near 100%. A job that needs another job's output waits for
 that output file at the start of its line, not for the whole lane.
