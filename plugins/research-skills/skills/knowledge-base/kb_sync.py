@@ -54,7 +54,8 @@ def snapshot(folder):
         ds[:] = [d for d in ds if not d.startswith(".")]
         for f in fs:
             p = os.path.join(r, f)
-            if os.path.isfile(p) and f not in ("manifest.json", "README.md") and not f.startswith("."): out[os.path.relpath(p, folder)] = sha(p)
+            rel = os.path.relpath(p, folder)   # the folder's own lists (root-level .md files, manifest.json) describe the items; they are not items
+            if os.path.isfile(p) and not f.startswith(".") and not (os.path.dirname(rel) == "" and (f.endswith(".md") or f == "manifest.json")): out[rel] = sha(p)
     return out
 
 
