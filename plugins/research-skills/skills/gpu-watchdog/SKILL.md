@@ -55,11 +55,18 @@ on Dec 3 2026). The waiter takes `flock` on a lock file, waits until enough memo
 after the go so the started job can load its model before the next waiter measures:
 
 ```bash
-# wait_gpu.sh NEED_MIB
-exec 9>/workspace/gpu_start.lock; flock 9
-until [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)" -gt "$1" ]; do sleep 60; done
-nohup sleep 240 >/dev/null 2>&1 &     # inherits fd 9: the lock stays held 4 more minutes
+# wait_gpu.sh NEED_MIB: the lock is held only to check and claim, so a waiter that needs more memory lets smaller jobs pass
+while true; do
+    exec 9>/workspace/gpu_start.lock; flock 9
+    if [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)" -gt "$1" ]; then
+        nohup sleep 240 >/dev/null 2>&1 &     # inherits fd 9: the lock stays held 4 more minutes while the job loads
+        exit 0
+    fi
+    exec 9>&-; sleep 60
+done
 ```
+Holding the lock while waiting (the first version) let one large waiter block every smaller job that would have fit. Replace a
+running copy with `mv` (new inode): waiters already running keep reading the old file.
 
 A job line then reads `task|name|/workspace/wait_gpu.sh 24000 && python -u ...`. Size the need from the job's load peak, not its
 steady state (an 8B LoRA trainer settles at 22 GB but needs about 30 GB while it loads and merges its parents). Start a new lane instead of waiting whenever memory allows: three
