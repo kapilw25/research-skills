@@ -60,8 +60,10 @@ nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits | 
 echo "DISK $(df --output=avail -BG / | tail -1 | tr -dc 0-9)"
 for f in {status_glob}; do [ -f "$f" ] || continue; echo "STATUS $f"; tail -n 4 "$f" | sed 's/^/  /'; done
 for f in {jobs_glob}; do [ -f "$f" ] || continue; s="${{f%.txt}}_status.txt"; done_n=$(cat "$s" 2>/dev/null | grep -c "EXIT="); echo "LANE $f $(wc -l < "$f") $done_n"; done
-for s in {status_glob}; do [ -f "$s" ] || continue; sed -n 's/.*EXIT=[0-9]* .*(\(\S*\))$/\1/p' "$s" | while read f; do
-  case "$f" in /*) ;; *) f="$(dirname {log_dir})/$f";; esac; [ -f "$f" ] && grep -q Traceback "$f" && echo "TRACEBACK $f"; done; done
+for s in {status_glob}; do [ -f "$s" ] || continue; sed -n 's/.*EXIT=\([0-9]*\) .*(\(\S*\))$/\1 \2/p' "$s" | while read rc f; do
+  case "$f" in /*) ;; *) f="$(dirname {log_dir})/$f";; esac
+  [ -f "$f" ] || continue   # a log renamed to <name>.failed_handled is a failure already handled and requeued
+  [ "$rc" != 0 ] && echo "FAILEXIT $rc $f"; grep -q Traceback "$f" && echo "TRACEBACK $f"; done; done
 d="{log_dir}"; [ -d "$d" ] && echo "LOGAGE $(( ( $(date +%s) - $(stat -c %Y "$(ls -t "$d" | head -1 | sed "s|^|$d/|")") ) / 60 ))"
 """
 
@@ -85,7 +87,7 @@ def main(a):
     mem_used, mem_total, power, plimit = g
     procs = re.findall(r"^PROC (\d+)\s+(\d+)\s+(.*)$", out, re.M)
     disk = int((re.search(r"^DISK (\d+)", out, re.M) or [0, "0"])[1])
-    failed = re.findall(r"^\s+.*EXIT=([1-9]\d*) \d+ (.*)$", out, re.M)
+    failed = re.findall(r"^FAILEXIT (\d+) (\S+)$", out, re.M)   # non-zero exits whose log was not yet renamed to .failed_handled
     tracebacks = re.findall(r"^TRACEBACK (\S+)$", out, re.M)   # a finished job whose log holds a Traceback failed, whatever its EXIT line says
     lanes = [(f, int(n), int(d)) for f, n, d in re.findall(r"^LANE (\S+) (\d+) (\d+)$", out, re.M)]
     queued = sum(max(n - d - 1, 0) for _, n, d in lanes)   # minus the job each lane is running
@@ -107,7 +109,7 @@ def main(a):
                        "never kill a running job without the owner's OK")
     if failed:
         problems.append(f"FAILED: {len(failed)} job(s) exited non-zero")
-        actions += [f"read the log of '{name.strip()}' and fix, then requeue" for _, name in failed[-3:]]
+        actions += [f"read {log}, fix the cause, requeue the job, then rename the log to <name>.failed_handled" for _, log in failed[-3:]]
     if tracebacks:
         problems.append(f"FAILED: {len(tracebacks)} finished job log(s) hold a Traceback")
         actions += [f"read {t}, fix the cause, requeue the job, then rename the log to <name>.failed_handled" for t in tracebacks[-3:]]

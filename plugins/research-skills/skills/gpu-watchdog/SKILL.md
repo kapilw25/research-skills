@@ -27,7 +27,7 @@ python3 -I <this skill's folder>/gpu_watch.py [--json out.json]     # from the p
 |---|---|---|
 | IDLE | no compute process | start the next queued job; if the queue is empty, queue the next highest-RoI job or tell the owner the box can stop |
 | LOW | average utilization under `min_util` over the window | with ≥20 GB free and jobs queued: start the next job in a new parallel lane; for jobs not yet started: larger per-device batch at the same effective batch, more DataLoader workers, SDPA or FlashAttention, batched generation |
-| FAILED | a lane status line `EXIT=<non-zero>`, or a finished job's log (named in its EXIT line) holding a Python `Traceback` | read that job's log, fix the cause, requeue it, rename the log to `<name>.failed_handled` |
+| FAILED | a lane status line `EXIT=<non-zero>` whose log still has its name (renaming it to `<name>.failed_handled` marks it handled), or a finished job's log (named in its EXIT line) holding a Python `Traceback` | read that job's log, fix the cause, requeue it, rename the log to `<name>.failed_handled` |
 | STALL | no log written for `stall_min` minutes while jobs run | read the running job's log for a hang |
 | DISK | free disk under `disk_min_gb` | free old checkpoints and caches before jobs crash |
 | UNREACHABLE | ssh fails | check whether the box is still running; tell the owner |
