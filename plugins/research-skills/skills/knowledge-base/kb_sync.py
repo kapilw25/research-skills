@@ -121,12 +121,28 @@ def main(argv):
         row("1 updated", item, "PASS" if got == want else "FAIL", "approved copy unchanged" if got == want else f"sha {got[:12]} is not the approved {want[:12]} ({want_file})")
 
     # 2 ONE COPY
-    names = {os.path.basename(k) for k in after}
-    bad_alias = []
+    # an old name that a writer turned back into a regular file (it wrote a new file instead of writing through the link) is adopted:
+    # its new content becomes the folder's item and the link is restored, so no second copy survives a run (Wed Dec 2 2026: 9 of 48
+    # old names were rewritten by the 15-minute number sync within one hour). The target of each link is remembered in .aliases.json.
+    amap_f = os.path.join(folder, ".aliases.json"); amap = json.load(open(amap_f)) if os.path.isfile(amap_f) else {}
+    bad_alias, adopted = [], []
     for a in P.get("aliases", []):
         p = os.path.join(root, a)
-        if not (os.path.islink(p) and inside(p, folder)): bad_alias.append(a + (" (a regular file or folder: a writer replaced the link?)" if os.path.exists(p) else " (missing)"))
-    row("2 one copy", "old names", "PASS" if not bad_alias else "FAIL", f"{len(P.get('aliases', []))} old names, each a link into the folder" if not bad_alias else "; ".join(bad_alias[:5]))
+        if os.path.islink(p) and inside(p, folder): amap[a] = os.path.relpath(os.path.realpath(p), folder); continue
+        tgt = amap.get(a)
+        if os.path.isfile(p) and not os.path.islink(p) and tgt and not check_only:
+            dst = os.path.join(folder, tgt); same = os.path.isfile(dst) and sha(dst) == sha(p)
+            with open(p, "rb") as f: data = f.read()
+            with open(dst, "wb") as f: f.write(data)
+            os.remove(p); os.symlink(os.path.relpath(dst, os.path.dirname(p)), p)
+            adopted.append(a + ("" if same else " (new content)")); continue
+        bad_alias.append(a + (" (a regular file: a writer replaced the link)" if os.path.exists(p) else " (missing)"))
+    json.dump(amap, open(amap_f, "w"), indent=1, sort_keys=True)
+    if adopted: after = snapshot(folder); changed = sorted(set(changed) | {k for k in after if before.get(k) != after[k]})
+    row("2 one copy", "old names", "PASS" if not bad_alias else "FAIL",
+        (f"{len(P.get('aliases', []))} old names, each a link into the folder" + (f"; {len(adopted)} rewritten by their writer, content taken in and link restored: " + ", ".join(os.path.basename(x) for x in adopted[:6]) if adopted else ""))
+        if not bad_alias else "; ".join(bad_alias[:5]))
+    names = {os.path.basename(k) for k in after}
     allow = {a["path"]: a["why"] for a in P.get("allow", [])}
     frozen_dirs = [os.path.join(root, d["folder"]) for d in P["drafts"] if os.path.exists(os.path.join(root, d["folder"], d.get("frozen_file", "FROZEN")))]
     dup = []
@@ -146,7 +162,7 @@ def main(argv):
         if os.path.exists(os.path.join(dd, d.get("frozen_file", "FROZEN"))): row("3 drafts", d["name"], "SKIP", "frozen (submitted)"); continue
         pdf = os.path.join(dd, d.get("pdf", "0_main.pdf")); rec = built_rec.get(d["name"], {})
         stale = not os.path.isfile(pdf) or not rec or any(not os.path.isfile(os.path.join(root, f)) or sha(os.path.join(root, f)) != h for f, h in rec.items())
-        if not check_only and ("--rebuild" in argv or changed or gone or stale):
+        if not check_only and ("--rebuild" in argv or stale):   # stale = a file this draft read changed (by content) since its last build
             rc, out = run(d["build"], root)
             if rc: row("3 drafts", d["name"], "FAIL", f"build exit {rc}: {out.splitlines()[-1][:160] if out else ''}"); continue
             built = "rebuilt"
