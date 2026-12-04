@@ -17,7 +17,8 @@ argument-hint: <what you are unsure about>
 | `presence_minutes` | the owner counts as at the screen if they wrote this recently (default 10) |
 | `away_mode` | `"text"` (numbered text plus a timer when away, default) or `"buttons"` (always buttons) |
 | `never_ask` | kinds of choice the session decides itself and reports in one line |
-| `visuals` | `"always"` (default: a picture before every question that is not obvious, Step 2b) or `"on request"` |
+| `visuals` | `"always"` (default: a picture before every question, Step 2b) or `"on request"` |
+| `picture_gate` | optional path of a PreToolUse hook that refuses a question with no picture sent since the last question or message |
 
 Unknown keys are a typo: say so instead of guessing. This file holds only the method and is the same in every project.
 
@@ -50,8 +51,9 @@ Unknown keys are a typo: say so instead of guessing. This file holds only the me
 ## Step 2b: a picture first, so a 5-year-old could answer
 
 Owner, Thu Dec 3 2026: "update /ask-user-question SKILL to create VISUALs to help me understand like a 5 year old" (after three
-questions came back "I did not understand anything"). Unless the profile's `visuals` is `"on request"`, every question whose answer is
-not obvious from one sentence goes out with one picture, sent just before the question and built from the real data it rests on:
+questions came back "I did not understand anything"), and again the same evening: "create VISUALs [for each question asked]". Unless
+the profile's `visuals` is `"on request"`, EVERY question goes out with one picture, sent just before the question (a new picture for
+each new question, also inside a run of verification questions) and built from the real data it rests on:
 
 | 🧩 The question is about | 🖼️ Picture |
 |---|---|
