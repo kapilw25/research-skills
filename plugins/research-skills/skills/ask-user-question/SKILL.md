@@ -1,6 +1,6 @@
 ---
 name: ask-user-question
-description: Route every decision that is genuinely the owner's to make (target venue, scope, which of several valid designs, a trade-off, anything hard to reverse) as a short menu of options, recommended first, each with its pro and con judged only by the project's stated goal. Ground the options in current facts first (repo, logs, WebSearch). Ask with AskUserQuestion buttons while the owner is at the screen, or as numbered text with a timer when away; on timeout run the recommended option and say so. Owner-only blockers (a credential, money, a licence) have no default. Use whenever work waits on the owner choosing, and on /ask-user-question.
+description: Route every decision that is genuinely the owner's to make (target venue, scope, which of several valid designs, a trade-off, anything hard to reverse) as a short menu of options, recommended first, each with its pro and con judged only by the project's stated goal. Ground the options in current facts first (repo, logs, WebSearch), and send one picture built from that data so a 5-year-old could answer (issue/fix/tracker, before/after, red and green boxes, a worked example). Ask with AskUserQuestion buttons while the owner is at the screen, or as numbered text with a timer when away; on timeout run the recommended option and say so. Owner-only blockers (a credential, money, a licence) have no default. Use whenever work waits on the owner choosing, and on /ask-user-question.
 argument-hint: <what you are unsure about>
 ---
 
@@ -17,6 +17,7 @@ argument-hint: <what you are unsure about>
 | `presence_minutes` | the owner counts as at the screen if they wrote this recently (default 10) |
 | `away_mode` | `"text"` (numbered text plus a timer when away, default) or `"buttons"` (always buttons) |
 | `never_ask` | kinds of choice the session decides itself and reports in one line |
+| `visuals` | `"always"` (default: a picture before every question that is not obvious, Step 2b) or `"on request"` |
 
 Unknown keys are a typo: say so instead of guessing. This file holds only the method and is the same in every project.
 
@@ -45,6 +46,27 @@ Unknown keys are a typo: say so instead of guessing. This file holds only the me
 - Add each of the profile's `option_lenses` as a short line per option.
 - Not a yes-man: when the owner proposed a strategy, still offer the strongest alternatives and say plainly which is better and why.
 - Options come from the owner's goal, not from a reference tool's feature list.
+
+## Step 2b: a picture first, so a 5-year-old could answer
+
+Owner, Thu Dec 3 2026: "update /ask-user-question SKILL to create VISUALs to help me understand like a 5 year old" (after three
+questions came back "I did not understand anything"). Unless the profile's `visuals` is `"on request"`, every question whose answer is
+not obvious from one sentence goes out with one picture, sent just before the question and built from the real data it rests on:
+
+| 🧩 The question is about | 🖼️ Picture |
+|---|---|
+| ✅ a finished build to verify | ISSUE / FIX / TRACKER: what was wrong, what was built, what the first real run showed |
+| 📄 a change to a page, a table or a paper | BEFORE / AFTER crops, red for removed words, green for added (`/pdf-before-after`) |
+| 💵 counts, money, limits | one box or bar per item, one colour per outcome (red blocked, green allowed), a legend, the totals |
+| ⚖️ two rules or two measures that disagree | one worked example with real numbers, each rule's arithmetic side by side and its verdict |
+| 🧪 an experiment's design | each condition as a row of steps, a mark on the steps it changes, what the first try did |
+
+🧒 ELI5: show the toy, then ask which toy; never ask about a toy the owner cannot see.
+
+- The question line then says "picture just sent" and stays one everyday sentence; each option keeps its pro and con.
+- When the owner answers "I did not understand", ask again with a picture, never with more text.
+- Checks of finished builds go one at a time: each is its own question with its own evidence picture.
+- Every number in the picture comes from a log or file read in this session; a label you cannot back with data is left out.
 
 ## Step 3: ask, the right way for who is at the screen
 
@@ -83,3 +105,4 @@ Reply 1 or 2.
 - A decision buried in prose, or a choice defaulted silently.
 - Pros and cons about effort instead of the goal.
 - Asking what the repo, a log or a search could answer.
+- A wall of text where a picture would do, or a picture with numbers nobody measured.
