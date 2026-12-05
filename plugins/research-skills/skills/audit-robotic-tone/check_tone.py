@@ -5,6 +5,7 @@ The project's words live in its profile, .claude/skill-profiles/audit-robotic-to
   engineering_add / engineering_drop   operations jargon of this codebase / words that are research words here
   hedges_add                           extra hedge phrases
   model_names_add                      regexes for names or ids whose digits are not numbers (model versions, dataset names, task ids)
+  max_abstract_numbers                 how many numbers the abstract may carry (default 3)
   macro_roots                          folders, relative to the .tex folder, that \\input paths resolve from (default [".", ".."])
   ignore_macros                        macro names that carry no number (not reported as unfilled)"""
 import argparse
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 SKILL = "audit-robotic-tone"
-PROFILE_KEYS = {"engineering_add", "engineering_drop", "hedges_add", "model_names_add", "macro_roots", "ignore_macros"}
+PROFILE_KEYS = {"engineering_add", "engineering_drop", "hedges_add", "model_names_add", "macro_roots", "ignore_macros", "max_abstract_numbers"}
 HEDGES = ["not separable", "no resolved", "resolved", "at most", "slightly", "barely", "each interval", "including zero",
           "detectably", "limited", "not yet", "rarely", "weak", "unresolved", "no detectable", "does not move",
           "cannot be checked", "not confirmed", "descriptive", "uncorrected"]
@@ -127,7 +128,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("tex", type=Path)
     ap.add_argument("--all", action="store_true", help="also scan the body from the built PDF next to the .tex")
-    ap.add_argument("--max-abstract-numbers", type=int, default=3)
+    ap.add_argument("--max-abstract-numbers", type=int, default=None, help="default: the profile's max_abstract_numbers, else 3")
     ap.add_argument("--profile", type=Path, help="default: nearest .claude/skill-profiles/audit-robotic-tone.md")
     a = ap.parse_args()
     ppath = a.profile or find_profile([a.tex.parent, Path.cwd()])
@@ -149,6 +150,7 @@ def main():
     if unfilled:
         print(f"NOTE: macros not found, their numbers are not counted: {', '.join(unfilled[:8])}")
     abstract = sentences(detex(raw, defs))
+    if a.max_abstract_numbers is None: a.max_abstract_numbers = int(prof.get("max_abstract_numbers", 3))
     rows, verdicts = [], []
     total_nums = sum(len(numbers(s, cfg["names_re"])) for s in abstract)
     if total_nums > a.max_abstract_numbers:
