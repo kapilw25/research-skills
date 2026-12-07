@@ -136,13 +136,21 @@ def blocks_of(pdf):
         numfrac = sum(bool(re.fullmatch(r"[+\-−]?\.?\d[\d.,%]*\S?", t)) for t in toks) / max(1, len(toks))
         mean_w = sum(w for w, _ in b["lines"]) / len(b["lines"])
         b["tabular"] = mean_w < 0.6 * col or numfrac >= 0.4
+    # Running heads and feet (the paper title atop every ICML page) repeat on most pages; one sitting above a caption that is
+    # set above its table used to be claimed as the table, so the rows below were never looked at (FactorJEPA ICML, Dec 7 2026).
+    norm = lambda b: re.sub(r"[\d\s]+", " ", b["text"]).strip().lower()
+    pages = {}
+    for b in out:
+        pages.setdefault(norm(b), set()).add(b["page"])
+    n_pages = max((b["page"] for b in out), default=1)
+    running = {t for t, ps in pages.items() if t and len(ps) >= max(3, n_pages // 2)}
     for c in out:
         m = re.match(r"(Table|Figure|Fig\.)\s*\d+\s*[:.]", c["text"])
         if not m:
             continue
         kind = "table" if m.group(1) == "Table" else "figure"
         c["kind"] = kind
-        same = [b for b in out if b is not c and b["page"] == c["page"] and b["kind"] == "prose"
+        same = [b for b in out if b is not c and b["page"] == c["page"] and b["kind"] == "prose" and norm(b) not in running
                 and min(b["x1"], c["x1"]) - max(b["x0"], c["x0"]) > 0.3 * (b["x1"] - b["x0"])]
         for direction in ("up", "down"):
             seq = sorted((b for b in same if (b["y1"] <= c["y0"] + 2 if direction == "up" else b["y0"] >= c["y1"] - 2)),
