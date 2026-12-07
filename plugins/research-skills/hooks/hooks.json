@@ -1,0 +1,27 @@
+{
+  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/quiet-mode/quiet_mode.py\" --prompt",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/quiet-mode/quiet_mode.py\" --stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

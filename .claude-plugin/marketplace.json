@@ -9,8 +9,8 @@
     {
       "name": "research-skills",
       "source": "./plugins/research-skills",
-      "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks, goal-first decision questions and a GPU utilization watchdog",
-      "version": "0.8.1"
+      "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks, goal-first decision questions and a GPU utilization watchdog and a per-project quiet mode",
+      "version": "0.9.0"
     }
   ]
 }

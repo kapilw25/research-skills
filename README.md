@@ -17,6 +17,7 @@ inside the project that uses it.
 | `/research-skills:gpu-watchdog` | every 15 minutes, one line on a rented GPU box (utilization sampled over 30 s, memory, power, jobs running and queued, failed exits, stalls, disk) and a verdict; below the target utilization the session starts queued work in a parallel lane and pushes the line to the owner's phone |
 | `/research-skills:knowledge-base` | every run: is the one knowledge-base folder up to date (YES, or NO and updated now), any second copy of a figure, table or number, every open draft's LaTeX log reading only from the folder, and the shipped, pushed and live site copies equal to it |
 | `/research-skills:check-table-yesno` | a table of checks rewritten as Check (a yes/no question) \| Answer (Yes or No only) \| Evidence (numbers with denominators), and `check_table.py`, which refuses a LaTeX or Markdown table that drifts back (labels, "Partly", evidence with no number) |
+| `/research-skills:quiet-mode` | nothing while on: the owner's "quiet mode on" / "quiet mode off" flips a per-project switch; while on, hooks keep every reply to one line with no mid-turn status updates unless the owner asks for detail |
 
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed

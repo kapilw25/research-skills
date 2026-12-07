@@ -14,9 +14,9 @@ papers (list of {title, label, page_url, pdf_url, stem, why}), prior_reviews (li
 sources (list of {what, url}); optional: scope_warning, step2_question, part_a_extra, not_used,
 step1_attachment and step3_attachment (markdown that replaces the default attachment lines, e.g. a private link).
 
-Every score the judges give (acceptance chance, each rubric, the total) is asked as one table of all N accepted papers
-plus the paper under review, on the same scale and rubric, with the paper's rank; a score of the paper alone is not
-asked for anywhere (owner rule, Tue Dec 1 2026: "Never an individual score should be displayed").
+The judges give no scores and no percentages: every judgment is a head-to-head comparison of the paper with each of the N
+accepted papers (better, tie or worse), and the paper's rank of N+1 follows from it (owner rules, Tue Dec 1 2026: "Never an
+individual score should be displayed", then "convert BOTH to pairwise RANKing out of 10 prev_acceptances, not scores").
 
 usage: python3 -I build_kit.py build kit.json      python3 -I build_kit.py check kit.json
 Requires poppler-utils (pdfinfo, pdftotext, pdfunite). Standard library only.
@@ -169,23 +169,24 @@ def render(k, starts):
               "point. Do not invent results the paper does not contain. Any suggestion must be doable before",
               f"the deadline ({k['deadline']}) and fit the page limit ({k['page_limit']}); say what to cut for anything you add.",
               k["compute"], "",
-              f"SCORING RULE for Parts A to C: never give a {name} score on its own. Every score is one table of all",
-              f"{n + 1} papers ({n} accepted papers from Step 1, numbered as there, plus {name} as paper {n + 1}), on the same",
-              f"scale and the same rubric, each accepted paper scored as if it were submitted to {v} today, with {name}'s",
-              f"rank (1 = best) among the {n + 1}.", "",
-              f"PART A. Acceptance probability (0 to 100%) at {v}: one table, paper | probability | one-line why, all",
-              f"{n + 1} papers, then {name}'s rank of {n + 1}; one paragraph on why {name} sits there"
+              f"RANKING RULE for Parts A to C: give no scores and no percentages. Every judgment is a head-to-head comparison",
+              f"of {name} with each of the {n} accepted papers from Step 1 (numbered as there): better, tie or worse, each",
+              f"accepted paper judged as if it were submitted to {v} today. {name}'s rank = 1 + the number of accepted",
+              f"papers judged better, out of {n + 1} (1 = best).", "",
+              f"PART A. Acceptance at {v}: one table, accepted paper | would {name} be accepted ahead of it (better / tie /",
+              f"worse) | one-line why, all {n} accepted papers; then {name}'s rank of {n + 1} and one paragraph on why it sits there"
               + (f"; {k['part_a_extra']}" if k.get("part_a_extra") else "") + "; the 3 things most likely to make a reviewer",
               "reject, and the 3 strongest points.", "",
               f"PART B. Ten rubrics: choose the 10 that {v} reviewers weigh most for this paper (justify each in one",
-              f"line). Score table: one row per rubric plus a Total /100 row, one column per paper (all {n + 1}), score /10",
-              f"each, and a last column with {name}'s rank of {n + 1} on that row. Then a second table without scores:",
-              f"rubric | why it matters here | {name} evidence (page/section) | the accepted paper that does it best and how",
-              "| the one change that adds the most.", "",
-              "PART C. Improvements before the deadline: up to 5, ranked by expected gain. For each:",
-              "what it shows, what it needs (existing numbers, re-analysis, or a new run with model, data and",
-              f"GPU hours), where it goes, which rubric it raises and how {name}'s rank of {n + 1} on that rubric",
-              "would move (no lone score); plus what to CUT.", "",
+              f"line). Head-to-head table: one row per rubric, one column per accepted paper (1 to {n}), each cell better / tie /",
+              f"worse for {name} against that paper, and a last column with {name}'s rank of {n + 1} on that rubric; then an",
+              f"Overall row: {name}'s rank of {n + 1} when an accepted paper counts as better if it wins more rubrics than it loses.",
+              f"Then a second table without ranks: rubric | why it matters here | {name} evidence (page/section) | the accepted",
+              "paper that does it best and how | the one change that adds the most.", "",
+              "PART C. Improvements before the deadline: up to 5, ranked by how many head-to-head results they would flip.",
+              "For each: what it shows, what it needs (existing numbers, re-analysis, or a new run with model, data and",
+              f"GPU hours), where it goes, which rubric it raises, which accepted papers it would move from better to tie or",
+              f"worse, and how {name}'s rank of {n + 1} on that rubric would change; plus what to CUT.", "",
               "PART D. Tone audit: every line that reads as negative, self-critical, or an engineering report",
               "instead of a research paper leading with its contribution. Table: # | page/section | quoted",
               "original | problem | rewrite. Rewrites keep every fact and number true (never remove an",
@@ -206,20 +207,19 @@ def render(k, starts):
 
 
 def lone_score_fails(text, k):
-    """Owner rule (Tue Dec 1 2026): no score of the paper on its own; every scale lists all N accepted papers + the paper."""
+    """Owner rules Tue Dec 1 2026: "Never an individual score should be displayed", then "convert BOTH to pairwise RANKing
+    out of 10 prev_acceptances, not scores": the prompt asks for head-to-head ranks only, never a score or a percentage."""
     n, name, fails = len(k["papers"]), k["paper"], []
-    for bad, why in ((r"one number \(0 to 100%\)", "Part A asks for one lone acceptance number"),
-                     (r"\| score /10 \|", "Part B asks for a lone score column"),
-                     (r"Total /100, compared with", "Part B asks for a lone total"),
-                     (r"raises and by how much", "Part C asks for a lone score gain")):
-        if re.search(bad, text):
-            fails.append(f"lone score: {why}")
+    for bad, why in ((r"\(0 to 100%\)", "asks for a percentage"), (r"/10\b", "asks for a score out of 10"),
+                     (r"/100\b", "asks for a score out of 100"), (r"by how much", "asks for a score gain")):
+        if re.search(bad, text, re.I):
+            fails.append(f"score, not rank: the prompt {why}")
     for part in ("PART A.", "PART B.", "PART C."):
         body = text.split(part, 1)[1].split("PART ", 1)[0] if part in text else ""
-        if f"{n + 1}" not in body:
-            fails.append(f"lone score: {part} does not name all {n + 1} papers ({n} accepted + {name})")
-    if f"never give a {name} score on its own" not in text:
-        fails.append("lone score: the SCORING RULE line is missing")
+        if f"of {n + 1}" not in body:
+            fails.append(f"score, not rank: {part} does not ask for {name}'s rank of {n + 1}")
+    if "RANKING RULE" not in text or "head-to-head" not in text:
+        fails.append("score, not rank: the RANKING RULE line (head-to-head, no scores) is missing")
     return fails
 
 

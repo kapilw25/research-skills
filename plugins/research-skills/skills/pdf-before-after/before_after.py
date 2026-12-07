@@ -211,7 +211,8 @@ def find_seq(toks, phrase, start=0):
 def caption_region(pdf, label):
     toks = words(pdf)
     num = label.split()[-1]
-    i = next((k for k in range(len(toks) - 1) if toks[k]["t"] == label.split()[0] and toks[k + 1]["t"] == f"{num}:"), None)
+    # "Figure 1:" (ACL/NeurIPS style) or "Fig. 4." (IEEE style, used by RSS): the number may end in ':' or '.'
+    i = next((k for k in range(len(toks) - 1) if toks[k]["t"] == label.split()[0] and toks[k + 1]["t"] in (f"{num}:", f"{num}.")), None)
     if i is None:
         sys.exit(f"before_after: caption '{label}:' not found in {pdf}")
     p, b, lid = toks[i]["boxes"][0]
