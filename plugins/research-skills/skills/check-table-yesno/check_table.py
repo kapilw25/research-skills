@@ -7,6 +7,9 @@ quietly when someone writes "Partly clear" in the answer column, a label instead
     python3 -I check_table.py paper/sec/checks.tex --label tab:checks      # LaTeX: the tabular inside the table with this label
     python3 -I check_table.py README.md --heading "Checks"                 # Markdown: the first table under this heading
     python3 -I check_table.py FILE [--max-words 12] [--answers Yes,No] [--headers Check,Answer,Evidence]
+    python3 -I check_table.py --all paper/0_main.tex                       # every table of a draft (\\input followed): numeric
+                                                                           # tables need a bold number in every row or column,
+                                                                           # word tables must be Check | Answer | Evidence
     python3 -I check_table.py --selftest
 
 Exit 0 = every row passes; exit 1 = a row breaks the format (each problem printed with its row); exit 2 = table not found.
@@ -38,7 +41,7 @@ def latex_rows(text, label):
         raw = re.sub(r"\\(?:toprule|midrule|bottomrule|hline|cmidrule\{[^}]*\})", "", raw)
         raw = re.sub(r"(?<!\\)%.*", "", raw).strip()
         if not raw or raw.startswith("\\end"): continue
-        cells = [strip_tex(c) for c in re.split(r"(?<!\\)&", raw)]
+        cells = [c if c.strip().startswith("\\multicolumn") else strip_tex(c) for c in re.split(r"(?<!\\)&", raw)]
         rows.append(cells)
     return rows
 
@@ -62,6 +65,8 @@ def check(rows, headers, answers, max_words):
     if [h.lower() for h in head] != [h.lower() for h in headers]:
         probs.append(f"header is {head}, expected {headers}")
     for n, r in enumerate(body, 1):
+        if len(r) == 1 and r[0].startswith("\\multicolumn{%d}" % len(headers)):
+            continue                            # a group row spanning every column (a tier, a section of checks) is a label
         if len(r) != len(headers):
             probs.append(f"row {n}: {len(r)} cells, expected {len(headers)}: {r}"); continue
         q, a, e = r[0], r[1], r[2] if len(r) > 2 else ""
@@ -71,6 +76,80 @@ def check(rows, headers, answers, max_words):
         if a.strip() not in answers: probs.append(f"row {n}: answer is {a!r}, must be one of {answers} (split a mixed result into two questions)")
         if len(headers) > 2 and not re.search(r"\d|\\[A-Za-z]{2,}", e): probs.append(f"row {n}: evidence has no number or number macro: {e!r}")
     return probs
+
+NUM = re.compile(r"^\s*(?:\\textbf\{|\{\\bf\s*)?\s*(?:\$-\$|\$?[-+\u2212]\$?)?\s*(?:\d|\\n[A-Z])")   # a cell that starts with a number or a number macro
+BOLD = re.compile(r"\\textbf\{\s*(?:\$?[-+]|\$-\$)?\s*(?:\d|\\n[A-Z])|\\bfseries")
+
+def expand(path, seen=None):
+    r"""The .tex text with every \input{...} pulled in (relative to the including file), comments kept for rule lines."""
+    import os
+    seen = seen or set()
+    if path in seen or not os.path.exists(path): return ""
+    seen.add(path); text = open(path, encoding="utf-8").read(); base = os.path.dirname(path)
+    def sub(m):
+        f = os.path.join(base, m.group(1)); f = f if f.endswith(".tex") else f + ".tex"
+        return expand(f, seen)
+    return re.sub(r"(?<!%)\\input\{([^}]*)\}", sub, text)
+
+def tables(text):
+    """(label, caption, raw tabular body split into header rows and data rows, off-switch) for every table environment."""
+    out = []
+    for m in re.finditer(r"\\begin\{(table\*?)\}(.*?)\\end\{\1\}", text, re.S):
+        env = m.group(2)
+        lab = re.search(r"\\label\{([^}]*)\}", env); cap = re.search(r"\\caption\{", env)
+        caption = env[cap.end():cap.end() + 3000] if cap else ""
+        t = re.search(r"\\begin\{tabular\*?\}", env); e = env.find("\\end{tabular")
+        if not t or e < 0: continue
+        j = t.end(); depth = 0
+        if env[j:j + 1] == "{":
+            for k in range(j, e):
+                depth += {"{": 1, "}": -1}.get(env[k], 0)
+                if depth == 0: j = k + 1; break
+        body = env[j:e]
+        parts = re.split(r"\\midrule", body, maxsplit=1)
+        head, data = (parts[0], parts[1]) if len(parts) == 2 else ("", body)
+        def rows(x):
+            rr = []
+            for raw in re.split(r"\\\\", x):
+                raw = re.sub(r"\\(?:toprule|midrule|bottomrule|hline|addlinespace(?:\[[^]]*\])?|cmidrule(?:\([^)]*\))?\{[^}]*\})", "", raw)
+                raw = re.sub(r"(?<!\\)%.*", "", raw).strip()
+                if raw: rr.append([c.strip() for c in re.split(r"(?<!\\)&", raw)])
+            return rr
+        off = re.search(r"%\s*table-format:\s*off", env) and re.search(r"%\s*why:", env)
+        out.append((lab.group(1) if lab else "(no label)", caption, rows(head), rows(data), bool(off)))
+    return out
+
+def scan(path):
+    """Every table: a numeric table needs a bold number in every row or in every column, and a caption that says what bold
+    means; a word table must be Check | Answer | Evidence. Returns (problems, per-table verdict lines)."""
+    probs, lines = [], []
+    for lab, cap, head, data, off in tables(expand(path)):
+        if off: lines.append(f"SKIP {lab}: table-format off (reason in its % why: line)"); continue
+        hdr = [strip_tex(c).lower() for c in (head[-1] if head else [])]
+        if hdr[:3] == ["check", "answer", "evidence"]:
+            p = check([head[-1]] + [[c if c.startswith("\\multicolumn") else strip_tex(c) for c in r] for r in data],
+                      ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)
+            probs += [f"{lab}: {x}" for x in p]; lines.append(f"{'PASS' if not p else 'FAIL'} {lab}: yes/no check table"); continue
+        cells = [c for r in data for c in r[1:] if not c.startswith("\\multicolumn")]
+        numeric = cells and sum(bool(NUM.search(c)) for c in cells) >= 0.5 * len(cells)
+        if not numeric:
+            probs.append(f"{lab}: word table; write it as Check | Answer (Yes/No) | Evidence")
+            lines.append(f"FAIL {lab}: word table, not Check | Answer | Evidence"); continue
+        drows = [r for r in data if any(NUM.search(c) for c in r[1:])]
+        row_ok = all(any(BOLD.search(c) for c in r) for r in drows)
+        ncols = max(len(r) for r in drows)
+        cols = [k for k in range(1, ncols) if sum(k < len(r) and bool(NUM.search(r[k])) for r in drows) * 2 >= len(drows)]
+        col_ok = all(any(k < len(r) and BOLD.search(r[k]) for r in drows) for k in cols)
+        cap_ok = "bold" in cap.lower()
+        p = []
+        if not (row_ok or col_ok):
+            miss_r = [n + 1 for n, r in enumerate(drows) if not any(BOLD.search(c) for c in r)]
+            miss_c = [k + 1 for k in cols if not any(k < len(r) and BOLD.search(r[k]) for r in drows)]
+            p.append(f"{lab}: no bold number in rows {miss_r} and in columns {miss_c}; bold the best value in every row or every column")
+        if not cap_ok: p.append(f"{lab}: caption does not say what bold means")
+        probs += p
+        lines.append(f"{'PASS' if not p else 'FAIL'} {lab}: numeric, bold in every {'row' if row_ok else 'column' if col_ok else '-'}")
+    return probs, lines
 
 def selftest():
     good = r"""\begin{table*}\begin{tabular}{p{2in}cp{4in}}
@@ -85,6 +164,18 @@ Does a random agent score zero? & Yes & 0 steps in \rcWalks{} chains \\
     cases = [("PASS good LaTeX table", not check(latex_rows(good, "tab:checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)),
              ("FAIL 'Partly' answer and a label instead of a question", len(check(latex_rows(bad, "tab:checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)) == 2),
              ("PASS Markdown table under a heading", not check(md_rows(md, "Checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12))]
+    import os, tempfile
+    d = tempfile.mkdtemp()
+    num_ok = r"""\begin{table}\begin{tabular}{lcc}\toprule Model & A & B \\ \midrule
+x & \textbf{0.51} & 0.10 \\ y & 0.20 & \textbf{0.30} \\ \bottomrule\end{tabular}\caption{Gaps. Bold: largest per row.}\label{tab:n}\end{table}"""
+    num_bad = num_ok.replace("\\textbf{0.51}", "0.51").replace("Bold: largest per row.", "")
+    word = r"""\begin{table}\begin{tabular}{lll}\toprule Tier & Failure & Decision \\ \midrule
+High & it refuses safe requests & restrict \\ \bottomrule\end{tabular}\caption{Tiers.}\label{tab:w}\end{table}"""
+    grp = good.replace("\\midrule\n", "\\midrule\n\\multicolumn{3}{l}{\\emph{Tier one}} \\\\\n")
+    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word)):
+        open(os.path.join(d, name), "w").write(body)
+    cases += [("PASS numeric table with a bold number in every row, and a yes/no table with a group row", not scan(os.path.join(d, "ok.tex"))[0]),
+              ("FAIL numeric table with a row and a column without bold and no bold note, and a word table", len(scan(os.path.join(d, "bad.tex"))[0]) == 3)]
     ok = 0
     for n, g in cases: ok += bool(g); print(("ok   " if g else "FAIL ") + n)
     print(f"selftest {ok}/{len(cases)}"); return 0 if ok == len(cases) else 1
@@ -93,8 +184,16 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("file", nargs="?"); ap.add_argument("--label"); ap.add_argument("--heading")
     ap.add_argument("--max-words", type=int, default=12); ap.add_argument("--answers", default="Yes,No")
     ap.add_argument("--headers", default="Check,Answer,Evidence"); ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--all", action="store_true", help="check every table of a .tex draft, \\input followed")
     a = ap.parse_args()
     if a.selftest: return selftest()
+    if a.all:
+        if not a.file: ap.error("FILE is required")
+        probs, lines = scan(a.file)
+        for l in lines: print(l)
+        for p in probs: print("FAIL " + p)
+        print(f"{'PASS' if not probs else 'REFUSED'} check-table-yesno --all: {len(lines)} tables, {len(probs)} problems ({a.file})")
+        return 0 if not probs else 1
     if not a.file: ap.error("FILE is required")
     text = open(a.file, encoding="utf-8").read()
     rows = md_rows(text, a.heading) if a.file.endswith((".md", ".markdown")) else latex_rows(text, a.label)

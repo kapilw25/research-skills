@@ -1,6 +1,6 @@
 ---
 name: check-table-yesno
-description: Turn any table of checks, sanity tests, validations or ablation outcomes (in a paper, a supplement, a README or a page) into the reviewer-fast format Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators - and refuse with check_table.py any table that drifts back (a label instead of a question, "Partly" or "Mostly" in the answer column, evidence with no number). Use when the owner says a table is too wordy, asks for yes/no, binary, reviewer-friendly or "5-year-old" tables, when writing a new checks or validation table, and before a submission build that carries one.
+description: Every table in a paper draft passes one of two formats. A table of numbers carries a bold number in every row or every column, with the caption saying what bold means. A table of words (checks, sanity tests, validations, ablation outcomes, severity tiers) becomes the reviewer-fast Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators; a group row spanning all columns may label a block (a tier). check_table.py refuses a single table that drifts back, and --all scans every table of a draft (\input followed). Use when the owner says a table is too wordy, asks for yes/no, binary, bold, reviewer-friendly or "5-year-old" tables, when writing any new table, and before a submission build.
 ---
 
 # /check-table-yesno: a reviewer reads the Answer column in five seconds
@@ -30,6 +30,42 @@ Before and after (real rows):
 | Pairwise model discrimination | Limited | Does the score separate most model pairs? | No |
 | Stricter-rule completion audit | Partly clear | Are all completions clean under a stricter rule? | No |
 | Failure severity distribution | Mostly ordinary | Are failures mostly ordinary misses? | Yes |
+
+## Every table in a draft: numbers get bold, words become yes/no
+
+Owner, Tue Dec 8 2026 (SwiPO Bench2Evidence, 55 minutes before the deadline): "in each table [e.g. table 1, 2, 3], in each row or
+column, there MUST be at least a SINGLE numerical in BOLD"; "each text-only table [table 4, 5] MUST be understandable to a 5 year
+old, format: /check-table-yesno"; "update the SKILL so that above 2 and other table formatting MUST have been covered".
+
+| 🧩 Table holds | ✅ Required | ❌ Refused |
+|---|---|---|
+| numbers (half or more of its data cells start with a number or a number macro) | a bold number in every row, or in every numeric column; the caption says what bold means ("Bold: the largest gap in each column"); a `% bold:` rule above the tabular for the e2e audit | a row and a column with no bold; a caption with no bold note |
+| words | Check \| Answer (Yes/No) \| Evidence; a `\multicolumn{3}` group row may name a block (a severity tier and its decision) | a word table in any other shape |
+| a verbatim quote, a licence, a reviewer's words | `% table-format: off` plus `% why: <reason>` inside the table | the switch without a reason |
+
+How to pick the bold, so it means something:
+
+- **Bold the best point estimate in the direction the caption names** (largest gap, highest accuracy, lowest error). Per row when each
+  row is one check across models; per column when each column is one condition across models. Say which in the caption.
+- **A block outside the comparison** (a public model under a dagger, a reference row) may be left out of the rule; the caption says
+  so ("bold: largest of our four models per column").
+- **Generated tables bold in the generator**, never by hand, so a rerun keeps the bold on the right cell (SwiPO: make_numbers.py
+  `_bold()` and `_num()` pick the row or column maximum from the same numbers the cells print).
+- Ties: bold every tied cell.
+
+A word table turned yes/no keeps its structure: a severity table's tiers and decisions become group rows above the questions they
+cover, and each failure becomes one question whose evidence keeps every number the old cell had.
+
+```bash
+python3 -I <this skill's folder>/check_table.py --all <draft>/0_main.tex     # every table; exit 1 names each row or column at fault
+```
+
+Wire it into the draft's build next to the e2e audit. The other table rules stay with their own gates: a 95% interval in every
+metric cell and a declared bold rule (audit-paper-e2e-draft), no cell token joining more than 2 words (tables-joined-words), every
+table cited in the text (audit-paper-e2e-draft).
+
+First run (Tue Dec 8 2026): SwiPO Bench2Evidence 5 of 5 tables pass after the change (Tables 1 and 2 generated with bold, Table 3
+bold by column, Tables 4 and 5 yes/no); the ACL 2027 draft has 14 problems in 18 tables, to fix before its own submission.
 
 ## Step 1: write each row
 
