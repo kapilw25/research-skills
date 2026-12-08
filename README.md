@@ -22,6 +22,12 @@ inside the project that uses it.
 
 Each skill runs as `/research-skills:<folder name>`, for example `/research-skills:quiet-mode`; the link opens its SKILL.md.
 
+Hardcoded hook, no skill and no agent: [ai_signature_gate.py](plugins/research-skills/hooks/ai_signature_gate.py) runs at every
+stop in every project with the plugin enabled. A copy-paste block in a reply (a fence with no language, or text, md or tex) that
+holds a semicolon, `--`, an em or en dash, an ellipsis glyph, curly quotes, "!", an arrow glyph, a stock opener (Moreover,
+Furthermore, Notably ...) or one of about 55 stock LLM words is refused once with the hits. The same script checks paper sources:
+`python3 -I plugins/research-skills/hooks/ai_signature_gate.py <draft>/0_main.tex` (follows `\input`, exit 1 on any hit).
+
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed
 in the skill.
