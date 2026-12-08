@@ -41,7 +41,9 @@ def latex_rows(text, label):
         raw = re.sub(r"\\(?:toprule|midrule|bottomrule|hline|cmidrule\{[^}]*\})", "", raw)
         raw = re.sub(r"(?<!\\)%.*", "", raw).strip()
         if not raw or raw.startswith("\\end"): continue
-        cells = [c if c.strip().startswith("\\multicolumn") else strip_tex(c) for c in re.split(r"(?<!\\)&", raw)]
+        # a one-word bold cell (\textbf{Yes}) stays raw so the bold-Yes rule can see it
+        cells = [c if c.strip().startswith("\\multicolumn") else c.strip() if re.fullmatch(r"\s*\\textbf\{[A-Za-z]+\}\s*", c)
+                 else strip_tex(c) for c in re.split(r"(?<!\\)&", raw)]
         rows.append(cells)
     return rows
 
@@ -73,7 +75,13 @@ def check(rows, headers, answers, max_words):
         if not q.rstrip().endswith("?"): probs.append(f"row {n}: check is not a question (ends without '?'): {q!r}")
         words = len(re.sub(r"\\[A-Za-z]+\{?\}?", "x", q).split())
         if words > max_words: probs.append(f"row {n}: question has {words} words (max {max_words}): {q!r}")
-        if a.strip() not in answers: probs.append(f"row {n}: answer is {a!r}, must be one of {answers} (split a mixed result into two questions)")
+        # Owner, Tue Dec 8 2026 ~4:33 AM PST: "bold 'yes' out of ['yes/no']" for fast skimming: a Yes is \textbf{Yes} (or **Yes**
+        # in Markdown), a No stays plain, so a reader sees the passed checks in one look.
+        m = re.match(r"^(?:\\textbf\{(.*)\}|\*\*(.*)\*\*)$", a.strip())
+        bare = (m.group(1) or m.group(2)) if m else a.strip()
+        if bare not in answers: probs.append(f"row {n}: answer is {a!r}, must be one of {answers} (split a mixed result into two questions)")
+        elif bare == answers[0] and not m: probs.append(f"row {n}: answer {bare!r} is not bold; write \\textbf{{{bare}}} (Markdown **{bare}**) so passed checks stand out")
+        elif bare != answers[0] and m: probs.append(f"row {n}: answer {bare!r} is bold; only {answers[0]!r} is bold")
         if len(headers) > 2 and not re.search(r"\d|\\[A-Za-z]{2,}", e): probs.append(f"row {n}: evidence has no number or number macro: {e!r}")
     return probs
 
@@ -149,7 +157,8 @@ def scan(path):
         if off: lines.append(f"SKIP {lab}: table-format off (reason in its % why: line)"); continue
         hdr = [strip_tex(c).lower() for c in (head[-1] if head else [])]
         if hdr[:3] == ["check", "answer", "evidence"]:
-            p = check([head[-1]] + [[c if c.startswith("\\multicolumn") else strip_tex(c) for c in r] for r in data],
+            p = check([head[-1]] + [[c if c.startswith("\\multicolumn") else c.strip() if re.fullmatch(r"\s*\\textbf\{[A-Za-z]+\}\s*", c)
+                                     else strip_tex(c) for c in r] for r in data],
                       ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)
             probs += [f"{lab}: {x}" for x in p]; lines.append(f"{'PASS' if not p else 'FAIL'} {lab}: yes/no check table"); continue
         cells = [c for r in data for c in r[1:] if not c.startswith("\\multicolumn")]
@@ -185,10 +194,10 @@ def selftest():
 \toprule
 Check & Answer & Evidence \\
 \midrule
-Do raters confirm the grader's passes? & Yes & passes 10/10 confirmed \\
-Does a random agent score zero? & Yes & 0 steps in \rcWalks{} chains \\
+Do raters confirm the grader's passes? & \textbf{Yes} & passes 10/10 confirmed \\
+Does a random agent score zero? & \textbf{Yes} & 0 steps in \rcWalks{} chains \\
 \bottomrule\end{tabular}\caption{x}\label{tab:checks}\end{table*}"""
-    bad = good.replace("& Yes & passes", "& Partly & passes").replace("Does a random agent score zero?", "Random-policy control")
+    bad = good.replace("& \\textbf{Yes} & passes", "& Partly & passes").replace("Does a random agent score zero?", "Random-policy control")
     md = "## Checks\n\n| Check | Answer | Evidence |\n|---|---|---|\n| Does it pass? | No | 0 of 11 |\n"
     cases = [("PASS good LaTeX table", not check(latex_rows(good, "tab:checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)),
              ("FAIL 'Partly' answer and a label instead of a question", len(check(latex_rows(bad, "tab:checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12)) == 2),

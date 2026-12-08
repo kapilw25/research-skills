@@ -18,7 +18,7 @@ for a faster review; you can keep the 3rd column as 'Evidence'".
 | Column | Holds | Rules |
 |---|---|---|
 | Check | one plain yes/no question | ends with "?"; at most 12 words; everyday words; the subject of the check comes first |
-| Answer | `Yes` or `No` only | never "Partly", "Mostly", "Limited", a number or a symbol legend |
+| Answer | `\textbf{Yes}` (Markdown `**Yes**`) or plain `No` only | never "Partly", "Mostly", "Limited", a number or a symbol legend; a Yes is bold and a No is not, so a skimming reader sees the passed checks at once (owner, Tue Dec 8 2026 ~4:33 AM PST: "bold 'yes' out of ['yes/no']") |
 | Evidence | the numbers behind the answer | counts with their denominators, intervals, p-values; from the project's macro files, never typed |
 
 Before and after (real rows):
@@ -76,6 +76,17 @@ table cited in the text (audit-paper-e2e-draft).
 
 First run (Tue Dec 8 2026, before the four rules above): SwiPO Bench2Evidence 5 of 5 tables pass after the change (Tables 1 and 2 generated with bold, Table 3
 bold by column, Tables 4 and 5 yes/no); the ACL 2027 draft has 14 problems in 18 tables, to fix before its own submission. With the four rules, the submitted Bench2Evidence PDF shows 6 more (arrows in Tables 1 to 3, tiny half-widths in Tables 2 and 3, Table 4 cited after its float): the ACL and ICML drafts fix these.
+
+## Why the FactorJEPA Continual run missed the bold rule (audit, Tue Dec 8 2026 ~4:34 AM PST)
+
+| ❓ Why | 🔎 Found | 🩹 Fix |
+|---|---|---|
+| 1 Why no bold in the tables? | The session ran this skill from the plugin cache at version 0.9.0, which held only the yes/no rule; the bold, arrow, order, tiny-number and cited-first rules arrived in 0.10.x the same night | Before applying a skill, compare the cache path the Skill tool prints with the repo's `plugin.json` version; on a mismatch run the repo copy (`check_table.py --all`) |
+| 2 Why not caught? | The session checked one table by `--label`, not every table with `--all` | Always run `--all` on every draft (main and supplement) before a push |
+| 3 Why "Yes" not bold? | The format asked for plain Yes/No | Now `\textbf{Yes}` (or `**Yes**`), plain No; `check_table.py` refuses an unbolded Yes and a bolded No (selftest 6 of 6) |
+
+Fixes then made in the Continual upload: S9 (M2) yes/no with bold Yes, S10 and S11 bold best per column with arrows; Table 1
+stayed numeric, because bold plus arrows pushed the 4-page paper to 5 pages minutes before the deadline (fix before camera-ready).
 
 ## Step 1: write each row
 
