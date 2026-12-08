@@ -3,13 +3,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* human-rating-yesno kit: yes/no questions per clip, slow playback by default, rater buttons for one shared laptop,
-   video as large as the screen allows with every question above the fold. Built by build_kit.py. */
+/* human-rating-yesno kit: yes/no questions per clip or text item, slow playback by default, rater buttons for one shared laptop,
+   the item as large as the screen allows with every question above the fold. Helps the rater picks (never a scorer): play
+   selected words aloud, a practice round with the owner's answers, own yellow marks on text. Built by build_kit.py. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#16181b,#eceef0);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#d5d9de,#34383d);--asph:#1b1d20;--mark:#f2c200;--ok:light-dark(#1f7a3a,#5fd08a);--warn:light-dark(#b42318,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body.text .vonly,body.video .tonly{display:none!important}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip;margin:0}
 .gut{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 header{background:var(--asph);color:#fff;padding-block:14px 12px}
@@ -30,16 +33,25 @@ p{margin:0 0 10px}
 .rate{display:grid;gap:22px}
 @media(min-width:860px){.rate{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.player{position:sticky;top:12px}}
 @media(max-width:859px){.player{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}}
+@media(max-width:859px){body.text .player{position:static;border-bottom:0;padding-block:0}}
 .player video{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;display:block}
 @media(max-width:859px){.player video{max-height:36vh}}
+.spec{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;overflow-y:auto}
+.lab{font-size:13px;color:var(--mute);margin:0}
+.req{font-weight:700;margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+mark{background:#fde68a;color:#111;border-radius:2px}
 .pctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .pctl .btn{min-height:38px;padding:4px 12px;font-size:15px}
 .legend{font-size:15px;display:inline-flex;flex-wrap:wrap;gap:4px 16px}
 .sw{display:inline-block;width:14px;height:10px;border:2.5px solid;vertical-align:middle;margin-right:5px}
+.qset{font-weight:800;font-size:15px;margin:0 0 8px}
 .q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
 .q:first-child{border-top:0;padding-top:0;margin-top:0}
 .ql{font-weight:800;font-size:19px;line-height:1.25;margin-bottom:4px}
 .qh{font-size:14px;color:var(--mute);margin-bottom:10px}
+.fbok{color:var(--ok);font-weight:700}
+.fbbad{color:var(--warn);font-weight:700}
 .yns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .yn{font:inherit;font-weight:800;font-size:20px;min-height:56px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
 .yn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -60,7 +72,7 @@ table{border-collapse:collapse;font-size:15px;width:100%}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .owner{margin-top:28px}
 textarea{font:inherit;font-size:13px;width:100%;min-height:160px;border:1.5px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
-/* rating view: video as large as the screen allows, every question above the fold */
+/* rating view: the item as large as the screen allows, every question above the fold */
 body.rating header{padding-block:6px}
 body.rating header h1{font-size:20px}
 body.rating .prog{margin-top:6px;height:6px}
@@ -69,6 +81,8 @@ body.rating main{max-width:none;padding-block:10px 24px}
 @media(min-width:860px){
   body.rating .rate{grid-template-columns:minmax(0,1fr) clamp(300px,24vw,400px);gap:18px}
   body.rating .player video{aspect-ratio:auto;height:calc(100vh - 150px);max-height:calc((100vw - 460px)*9/16);object-fit:contain}
+  body.rating.text .spec{max-height:calc(100vh - 150px)}
+  body.rating.text .reply{overflow-y:auto;flex:1 1 auto;min-height:8em}
   body.rating .ql{font-size:17px}
   body.rating .qh{font-size:13px;margin-bottom:6px}
   body.rating .q{padding-top:10px;margin-top:10px}
@@ -83,12 +97,14 @@ body.rating main{max-width:none;padding-block:10px 24px}
   <div class="count" id="count"></div>
 </header>
 
-<main class="gut">
+<main class="gut" id="main">
 <section id="intro" class="card">
   <h2 id="ih"></h2>
   <p id="ip"></p>
-  <div class="ex" id="qdefs"></div>
-  <p>Go with your first impression; when unsure, answer No. Keys: <kbd>Y</kbd> / <kbd>N</kbd> answer the current question and the page moves on by itself; <kbd>R</kbd> replays the clip; <kbd>←</kbd> goes back. Please do not discuss clips with the other raters until everyone is done.</p>
+  <div id="qdefs"></div>
+  <p>Go with your first impression; when unsure, answer No. Keys: <kbd>Y</kbd> / <kbd>N</kbd> answer the current question and the page moves on by itself; <span class="vonly"><kbd>R</kbd> replays the clip; <kbd>S</kbd> switches slow and normal speed; </span><kbd>←</kbd> goes back. Please do not discuss what you see with the other raters until everyone is done.</p>
+  <p class="yt"><span id="hplay" hidden>To hear any words read aloud, select them and press <kbd>P</kbd> or Play; press it again to stop. </span><span class="tonly">To mark words for yourself, select them and press <kbd>H</kbd>: they turn yellow for you only and are never saved. </span><span id="hprac" hidden></span></p>
+  <p id="iplayrow" hidden><button class="btn" id="iplay">▶ Play selection (P)</button></p>
   <p style="margin:14px 0 6px;font-weight:800">Who is rating? Pick your own button every time you sit down.</p>
   <div class="raters" id="raters"></div>
   <p style="margin-top:14px"><button class="btn pri" id="start" disabled>Pick a rater first</button> <span class="msg" id="imsg"></span></p>
@@ -96,26 +112,39 @@ body.rating main{max-width:none;padding-block:10px 24px}
 
 <section id="rate" class="rate" hidden>
   <div class="player">
-    <video id="vid" muted loop playsinline autoplay controls preload="auto"></video>
-    <div class="pctl"><button class="btn" id="replay">Replay</button><button class="btn" id="slow">Normal speed</button><span class="yt" id="speed"></span><button class="btn" id="switch">Switch rater</button><span class="legend" id="legend"></span></div>
+    <video id="vid" class="vonly" muted loop playsinline autoplay controls preload="auto"></video>
+    <div class="spec tonly" id="spec">
+      <p class="lab" id="l_ins" hidden>Instruction given to the model</p><div class="req" id="t_ins" hidden></div>
+      <p class="lab">Request</p><div class="req" id="t_req"></div>
+      <p class="lab">Reply</p><div class="reply" id="t_reply"></div>
+    </div>
+    <div class="pctl">
+      <button class="btn vonly" id="replay">Replay</button><button class="btn vonly" id="slow">Normal speed</button><span class="yt vonly" id="speed"></span>
+      <button class="btn" id="play" hidden>▶ Play selection (P)</button>
+      <select id="trate" hidden aria-label="Reading speed"><option value="0.7">0.7×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5" selected>1.5×</option></select>
+      <button class="btn tonly" id="hl">Mark (H)</button><button class="btn tonly" id="clr">Clear marks</button>
+      <button class="btn" id="prac" hidden>Practice again</button>
+      <button class="btn" id="switch">Switch rater</button><span class="legend vonly" id="legend"></span>
+    </div>
   </div>
   <div>
+    <p class="qset" id="qset" hidden></p>
     <div id="qs"></div>
-    <div class="nav"><button class="btn" id="prev">← Previous</button><select id="jump" aria-label="Go to clip"></select></div>
+    <div class="nav"><button class="btn" id="prev">← Previous</button><select id="jump" aria-label="Go to item"></select></div>
     <div class="msg" id="msg"></div>
   </div>
 </section>
 
 <section id="done" class="card" hidden>
-  <h2>All clips rated. Thank you.</h2>
-  <p>Your answers are saved. You can still go back and change any clip; the latest answer counts.</p>
+  <h2 id="dh"></h2>
+  <p>Your answers are saved. You can still go back and change any answer; the latest one counts.</p>
   <button class="btn pri" id="nextrater">Next rater</button> <button class="btn" id="review">Review my answers</button>
 </section>
 
 <section id="owner" class="owner card" hidden>
   <h2>Owner: rater progress</h2>
-  <p class="qh">Only the owner sees this. One row per rater button under each signed-in account.</p>
-  <div class="scroll"><table><thead><tr><th>Rater</th><th>Done</th><th>Finished</th><th>Last save</th></tr></thead><tbody id="otab"><tr><td colspan="4">Press refresh.</td></tr></tbody></table></div>
+  <p class="qh">Only the owner sees this. One row per rater button under each signed-in account. Practice answers are never counted.</p>
+  <div class="scroll"><table><thead><tr><th>Rater</th><th>Done</th><th>Finished</th><th>Practice</th><th>Last save</th></tr></thead><tbody id="otab"><tr><td colspan="5">Press refresh.</td></tr></tbody></table></div>
   <p style="margin-top:12px"><button class="btn" id="orefresh">Refresh</button> <button class="btn pri" id="oexport">Export answers (JSON)</button> <span class="msg" id="omsg"></span></p>
   <textarea id="ojson" hidden readonly></textarea>
 </section>
@@ -125,32 +154,57 @@ body.rating main{max-width:none;padding-block:10px 24px}
 <script>
 {
 const CFG = JSON.parse(document.getElementById('cfg').textContent);
-const ITEMS = CFG.items, QS = CFG.questions, RATERS = CFG.raters, SLOW = CFG.slow_rate, N = ITEMS.length;
+const TEXT = CFG.mode === 'text', NOUN = TEXT ? 'item' : 'clip', NOUNC = TEXT ? 'Item' : 'Clip';
+const ITEMS = CFG.items, QS = CFG.questions, SETS = CFG.question_sets || {}, PRACTICE = CFG.practice || [];
+const RATERS = CFG.raters, SLOW = CFG.slow_rate, N = ITEMS.length;
 const $ = id => document.getElementById(id);
 const use = n => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
+const quiet = p => { if (p && p.catch) p.catch(() => {}); };
 const label = r => r.replace(/^rater/, 'Rater ');
+const plural = (n, w) => n+' '+w+(n === 1 ? '' : 's');
+const kindOf = it => (it && it.kind) || '';
+const qsOf = it => kindOf(it) ? SETS[it.kind].questions : QS;
+const pset = k => PRACTICE.filter(p => kindOf(p) === k);
+const BY_ID = {}; ITEMS.concat(PRACTICE).forEach(it => BY_ID[it.id] = it);
+const REAL = new Set(ITEMS.map(it => it.id));
+const MARKABLE = {t_ins: 'instruction', t_req: 'request', t_reply: 'reply'};
 let db = null, user = null, uid = null, cur = 0, st = null, tIn = Date.now(), saving = false, rater = null;
-const all = {}; RATERS.forEach(r => all[r] = {});
+let mode = 'real', pq = [], pi = 0, feedback = false;
+let tts = null, ttsOff = false, speaking = false, speakSeq = 0, stopAsked = false, lastSel = '', marks = {};
+const offered = new Set(), pend = {}, all = {}; RATERS.forEach(r => all[r] = {});
 
+document.body.classList.add(TEXT ? 'text' : 'video');
 $('h1').textContent = CFG.title; document.title = CFG.title;
-$('ih').textContent = QS.length+' yes/no question'+(QS.length > 1 ? 's' : '')+' per clip';
+const sizes = ITEMS.map(it => qsOf(it).length), lo = Math.min(...sizes), hi = Math.max(...sizes);
+const qword = (lo === hi ? lo : lo+' to '+hi)+' yes/no question'+(hi > 1 ? 's' : '');
+$('ih').textContent = qword+' per '+NOUN;
 $('ip').textContent = CFG.intro;
-$('count').textContent = N+' short clips · '+QS.length+' yes/no question'+(QS.length > 1 ? 's' : '')+' each';
-QS.forEach((q, i) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (i+1)+'. '+q.label+' '; d.append(b, document.createTextNode(q.hint || '')); $('qdefs').append(d); });
-(CFG.legend || []).forEach(l => { const s = document.createElement('span'); const i = document.createElement('i'); i.className = 'sw'; i.style.borderColor = l.color; s.append(i, document.createTextNode(l.label)); $('legend').append(s); });
-const host = $('qs');
-QS.forEach((q, i) => {
-  const box = document.createElement('div'); box.className = 'q'; box.id = 'q_'+q.key;
-  const l = document.createElement('div'); l.className = 'ql'; l.textContent = (i+1)+'. '+q.label;
-  const h = document.createElement('div'); h.className = 'qh'; h.textContent = q.hint || '';
-  const yns = document.createElement('div'); yns.className = 'yns'; yns.id = 'yn_'+q.key;
-  box.append(l, h, yns); host.append(box);
+$('count').textContent = plural(N, TEXT ? 'item' : 'short clip')+' · '+qword+' each';
+const groups = [];
+const nPlain = ITEMS.filter(it => !kindOf(it)).length;
+if (nPlain) groups.push([Object.keys(SETS).length ? plural(nPlain, NOUN) : '', QS]);
+Object.keys(SETS).forEach(k => groups.push([SETS[k].title+' ('+plural(ITEMS.filter(it => it.kind === k).length, NOUN)+')', SETS[k].questions]));
+groups.forEach(([t, qs]) => {
+  if (t){ const h = document.createElement('p'); h.className = 'qset'; h.textContent = t; $('qdefs').append(h); }
+  const ex = document.createElement('div'); ex.className = 'ex';
+  qs.forEach((q, i) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (i+1)+'. '+q.label+' '; d.append(b, document.createTextNode(q.hint || '')); ex.append(d); });
+  $('qdefs').append(ex);
 });
+if (PRACTICE.length){
+  const multi = new Set(PRACTICE.map(kindOf)).size > 1;
+  $('hprac').textContent = plural(PRACTICE.length, 'practice '+NOUN)+' come first'+(multi ? ', some just before the '+NOUN+'s with other questions' : '')+': after each one you see the owner\'s answer and why. Practice is never counted.';
+  $('hprac').hidden = false;
+}
+(CFG.legend || []).forEach(l => { const s = document.createElement('span'); const i = document.createElement('i'); i.className = 'sw'; i.style.borderColor = l.color; s.append(i, document.createTextNode(l.label)); $('legend').append(s); });
 
-const complete = a => a && QS.every(q => a.answers && a.answers[q.key]);
-function nDoneOf(r){ return ITEMS.filter(it => complete(all[r][it.id])).length; }
-function setProg(){ const d = rater ? nDoneOf(rater) : 0; $('bar').style.width = (100*d/N)+'%'; $('count').textContent = d+' of '+N+' clips saved'; }
+const complete = (it, a) => !!(it && a && a.answers && qsOf(it).every(q => a.answers[q.key]));
+function nDoneOf(r){ return ITEMS.filter(it => complete(it, all[r][it.id])).length; }
+function setProg(){
+  const d = rater ? nDoneOf(rater) : 0; $('bar').style.width = (100*d/N)+'%';
+  $('count').textContent = (rater && mode === 'practice' ? 'Practice '+(pi+1)+' of '+pq.length+' (not counted) · ' : '')+d+' of '+N+' '+NOUN+'s saved';
+}
 function msg(t, cls){ const m = $('msg'); m.textContent = t; m.className = 'msg '+(cls||''); }
+function say(t, cls){ if (!$('rate').hidden) msg(t, cls); else { $('imsg').textContent = t; $('imsg').className = 'msg '+(cls||''); } }
 function drawRaters(){
   const h = $('raters'); h.innerHTML = '';
   RATERS.forEach(r => {
@@ -161,10 +215,33 @@ function drawRaters(){
   });
 }
 function pickRater(r){ rater = r; $('who').textContent = 'Rating as '+label(r); $('start').textContent = (nDoneOf(r) ? 'Continue as ' : 'Start as ')+label(r); $('start').disabled = !db; setProg(); drawRaters(); }
-function firstOpen(){ return QS.find(q => !st[q.key]); }
+
+// practice: before the first real item of each question set, unless this rater already did it or rated an item of that set
+function item(){ return mode === 'practice' ? pq[pi] : ITEMS[cur]; }
+function needPractice(it){
+  const k = kindOf(it), s = pset(k);
+  if (!s.length || offered.has(rater+'|'+k) || s.every(p => complete(p, all[rater][p.id]))) return false;
+  return !ITEMS.some(x => kindOf(x) === k && complete(x, all[rater][x.id]));
+}
+function startPractice(k){ pq = pset(k); pi = 0; mode = 'practice'; offered.add(rater+'|'+k); render(); }
+function goto(i){ mode = 'real'; cur = Math.max(0, Math.min(N-1, i)); if (needPractice(ITEMS[cur])) startPractice(kindOf(ITEMS[cur])); else render(); }
+function nextPractice(){ if (pi+1 < pq.length){ pi++; render(); } else goto(cur); }
+function back(){ if (mode === 'practice'){ if (pi > 0){ pi--; render(); } return; } if (cur > 0) goto(cur-1); }
+
+function openQ(){ return qsOf(item()).find(q => !st[q.key]); }
+function buildQs(qs){
+  const host = $('qs'); host.innerHTML = '';
+  qs.forEach((q, i) => {
+    const box = document.createElement('div'); box.className = 'q'; box.id = 'q_'+q.key;
+    const l = document.createElement('div'); l.className = 'ql'; l.textContent = (i+1)+'. '+q.label;
+    const h = document.createElement('div'); h.className = 'qh'; h.textContent = q.hint || '';
+    const yns = document.createElement('div'); yns.className = 'yns'; yns.id = 'yn_'+q.key;
+    box.append(l, h, yns); host.append(box);
+  });
+}
 function draw(){
-  const open = firstOpen();
-  QS.forEach(q => {
+  const qs = qsOf(item()), open = openQ();
+  qs.forEach(q => {
     const h = $('yn_'+q.key); h.innerHTML = '';
     [['yes','Yes','Y'],['no','No','N']].forEach(([v, t, k]) => {
       const b = document.createElement('button'); b.className = 'yn'; b.type = 'button'; b.setAttribute('aria-pressed', st[q.key] === v ? 'true' : 'false');
@@ -174,56 +251,169 @@ function draw(){
     $('q_'+q.key).style.opacity = (!open || open.key === q.key || st[q.key]) ? 1 : .55;
   });
 }
-function answer(key, v){ st[key] = v; draw(); if (QS.every(q => st[q.key])) save(); }
+function showFeedback(){
+  feedback = true;
+  const it = item(), qs = qsOf(it), host = $('qs'); host.innerHTML = '';
+  const yn = v => v === 'yes' ? 'Yes' : 'No';
+  let same = 0;
+  qs.forEach((q, i) => {
+    const ok = st[q.key] === it.key[q.key]; if (ok) same++;
+    const box = document.createElement('div'); box.className = 'q';
+    const l = document.createElement('div'); l.className = 'ql'; l.textContent = (i+1)+'. '+q.label;
+    const r = document.createElement('div'); r.className = 'qh'; r.textContent = 'You: '+yn(st[q.key])+' · Owner: '+yn(it.key[q.key])+'  ';
+    const m = document.createElement('span'); m.className = ok ? 'fbok' : 'fbbad'; m.textContent = ok ? '✓ same' : '✗ different';
+    r.append(m); box.append(l, r); host.append(box);
+  });
+  const box = document.createElement('div'); box.className = 'q';
+  const t = document.createElement('div'); t.className = 'ql'; t.textContent = same+' of '+qs.length+' the same as the owner';
+  const w = document.createElement('p'); w.textContent = 'Why: '+it.why;
+  const b = document.createElement('button'); b.className = 'btn pri'; b.type = 'button';
+  b.textContent = (pi+1 < pq.length ? 'Next practice' : 'Start the real '+NOUN+'s')+' (Enter)'; b.onclick = nextPractice;
+  box.append(t, w, b); host.append(box);
+}
+function answer(key, v){ if (feedback) return; st[key] = v; draw(); if (qsOf(item()).every(q => st[q.key])) save(); }
 function setSpeedLabel(){ const slow = $('vid').playbackRate !== 1; $('slow').textContent = slow ? 'Normal speed' : 'Slow '+SLOW+'×'; $('speed').textContent = slow ? 'playing at '+SLOW+'× (slow)' : 'playing at normal speed'; }
-function show(i){
-  cur = Math.max(0, Math.min(N-1, i)); const it = ITEMS[cur]; const a = all[rater][it.id];
-  st = {}; QS.forEach(q => st[q.key] = (a && a.answers && a.answers[q.key]) || '');
-  const v = $('vid'); v.defaultPlaybackRate = SLOW; v.src = it.clip; v.playbackRate = SLOW; setSpeedLabel(); v.play().catch(() => {});
-  $('jump').value = String(cur); $('prev').disabled = cur === 0;
-  msg(a ? 'Saved earlier; tap an answer to change it.' : 'Clip '+(cur+1)+' of '+N+'.');
-  tIn = Date.now(); draw();
+function render(){
+  const it = item(), real = mode === 'real', a = real ? all[rater][it.id] : null, qs = qsOf(it);
+  feedback = false; lastSel = ''; marks = {t_ins: [], t_req: [], t_reply: []};
+  st = {}; qs.forEach(q => st[q.key] = (a && a.answers && a.answers[q.key]) || '');
+  if (TEXT){
+    $('t_ins').textContent = it.instruction || ''; $('t_ins').hidden = $('l_ins').hidden = !it.instruction;
+    $('t_req').textContent = it.request; $('t_reply').textContent = it.reply; $('t_reply').scrollTop = 0; $('spec').scrollTop = 0;
+  } else {
+    const v = $('vid'); v.defaultPlaybackRate = SLOW; v.src = it.clip; v.playbackRate = SLOW; setSpeedLabel(); v.play().catch(() => {});
+  }
+  const t = kindOf(it) ? SETS[it.kind].title : ''; $('qset').textContent = t; $('qset').hidden = !t;
+  buildQs(qs);
+  $('jump').value = real ? String(cur) : ''; $('prev').disabled = real ? cur === 0 : pi === 0;
+  $('prac').hidden = !real || !pset(kindOf(it)).length;
+  msg(real ? (a ? 'Saved earlier; tap an answer to change it.' : NOUNC+' '+(cur+1)+' of '+N+'.')
+           : 'Practice '+(pi+1)+' of '+pq.length+', not counted: after your answers you see the owner\'s.');
+  setProg(); tIn = Date.now(); draw();
+  if (TEXT && window.innerWidth < 860) window.scrollTo(0, 0);
 }
 function fillJump(){
   const j = $('jump'); j.innerHTML = '';
-  ITEMS.forEach((it, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (complete(all[rater][it.id]) ? '✓ ' : '   ')+'Clip '+(i+1); j.append(o); });
-  j.value = String(cur);
+  ITEMS.forEach((it, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = (complete(it, all[rater][it.id]) ? '✓ ' : '   ')+NOUNC+' '+(i+1); j.append(o); });
+  j.value = mode === 'real' ? String(cur) : '';
 }
 async function save(){
   if (saving || !rater) return;
-  if (!db || !uid){ msg('Answers cannot be saved here: open the page signed in to claude.ai.', 'err'); return; }
-  const it = ITEMS[cur]; saving = true; const prev = all[rater][it.id];
-  const rec = {item_id: it.id, rater: rater, answers: Object.assign({}, st), seconds: ((prev && prev.seconds) || 0) + Math.round((Date.now()-tIn)/1000), saved_at: new Date().toISOString(), v: 3};
+  const it = item(), practice = mode === 'practice';
+  if (!db || !uid){ if (practice) showFeedback(); msg('Answers cannot be saved here: open the page signed in to claude.ai.', 'err'); return; }
+  const k = rater+'_'+it.id, prev = all[rater][it.id]; saving = true;
+  const rec = {item_id: it.id, rater: rater, answers: Object.assign({}, st), seconds: ((prev && prev.seconds) || 0) + Math.round((Date.now()-tIn)/1000),
+               plays: ((prev && prev.plays) || 0) + (pend[k] || 0), saved_at: new Date().toISOString(), v: 3};
+  if (practice) rec.practice = true;
   try {
-    await db.doc('answers/'+uid+'/items/'+rater+'_'+it.id).set(rec);
-    all[rater][it.id] = rec;
+    await db.doc('answers/'+uid+'/items/'+k).set(rec);
+    all[rater][it.id] = rec; pend[k] = 0;
     await db.doc('answers/'+uid).set({updated_at: rec.saved_at, v: 3});
+    if (practice){ showFeedback(); return; }
     setProg(); fillJump();
     const d = nDoneOf(rater);
     if (d === N){ document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); }
-    else { let k = cur+1; if (k >= N){ k = ITEMS.findIndex(x => !complete(all[rater][x.id])); if (k < 0) k = N-1; } setTimeout(() => show(k), 250); }
+    else { let n = cur+1; if (n >= N){ n = ITEMS.findIndex(x => !complete(x, all[rater][x.id])); if (n < 0) n = N-1; } const who = rater; setTimeout(() => { if (rater === who && !$('rate').hidden) goto(n); }, 250); }
   } catch (e) {
     const c = e && e.code;
     msg(c === 'invalid_argument' ? 'Your access cannot save answers. Ask the owner to share the page with you as “Can use”.' : 'Save failed ('+(c || 'error')+'). Tap the answer again.', 'err');
   } finally { saving = false; }
 }
-$('prev').onclick = () => show(cur-1);
-$('jump').onchange = e => show(parseInt(e.target.value, 10));
+
+// play selected words aloud: Claude voice (tts capability); the browser voice only when tts resolves null, never after not_granted
+function setPlaying(on){ speaking = on; const t = on ? '■ Stop' : '▶ Play selection (P)'; $('play').textContent = t; $('iplay').textContent = t; }
+function showPlay(on){ $('play').hidden = $('trate').hidden = $('iplayrow').hidden = $('hplay').hidden = !on; }
+function chunks(text, max){
+  const out = []; let buf = '';
+  (text.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]*\s*/g) || [text]).forEach(p => {
+    while (p.length > max){ if (buf.trim()) out.push(buf); buf = ''; out.push(p.slice(0, max)); p = p.slice(max); }
+    if ((buf+p).length > max){ out.push(buf); buf = ''; }
+    buf += p;
+  });
+  if (buf.trim()) out.push(buf);
+  return out.map(t => t.trim()).filter(Boolean);
+}
+function stopSpeak(){
+  stopAsked = true;
+  if (tts){ try { quiet(tts.stop()); } catch (e) { say('Could not stop reading ('+((e && e.code) || 'error')+').', 'err'); } }
+  else if (window.speechSynthesis) speechSynthesis.cancel();
+  setPlaying(false);
+}
+function playSel(){
+  if (ttsOff || $('play').hidden) return;
+  if (speaking){ stopSpeak(); return; }
+  const s = document.getSelection(), now = s ? s.toString().trim() : '', text = now || lastSel;
+  if (!text){ say('Select some words first, then press P or Play.'); return; }
+  if (rater && !$('rate').hidden){ const k = rater+'_'+item().id; pend[k] = (pend[k] || 0) + 1; }
+  const rate = Number($('trate').value), seq = ++speakSeq; stopAsked = false;
+  if (tts){
+    setPlaying(true);
+    tts.speak(chunks(text, 1900).slice(0, 100).map(t => ({text: t, rate: rate}))).catch(e => {
+      if (seq !== speakSeq) return;
+      const c = (e && e.code) || 'error'; setPlaying(false);
+      if (c === 'not_granted' || c === 'unavailable'){ ttsOff = true; showPlay(false); say('Reading aloud is turned off for this page.'); }
+      else if (c === 'busy') say('Reading aloud is busy (dictation on?); try again in a moment.');
+      else if (c === 'rate_limited') say('Reading aloud is rate limited; wait a moment, then press P again.');
+      else if (!stopAsked && !/stop/.test(c)) say('Could not read aloud ('+c+').', 'err');
+    });
+  } else {
+    speechSynthesis.cancel();
+    const parts = chunks(text, 220);
+    parts.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.rate = rate; if (i === parts.length-1) u.onend = () => { if (seq === speakSeq) setPlaying(false); }; u.onerror = () => { if (seq === speakSeq) setPlaying(false); }; speechSynthesis.speak(u); });
+    setPlaying(true);
+  }
+}
+document.addEventListener('selectionchange', () => { const s = document.getSelection(), t = s ? s.toString().trim() : ''; if (t && s.anchorNode && $('main').contains(s.anchorNode)) lastSel = t; });
+
+// own marks: words the rater selects turn yellow, for this rater only; reset on the next item and never saved
+function within(node, ids){ while (node){ if (node.id && ids.includes(node.id)) return node.id; node = node.parentNode; } return null; }
+function paint(id){
+  const el = $(id), text = item()[MARKABLE[id]] || '', ms = marks[id].slice().sort((x, y) => x[0]-y[0]);
+  el.textContent = ''; let at = 0;
+  ms.forEach(([s, e]) => { if (e <= at) return; s = Math.max(s, at); if (s > at) el.append(text.slice(at, s)); const m = document.createElement('mark'); m.textContent = text.slice(s, e); el.append(m); at = e; });
+  if (at < text.length) el.append(text.slice(at));
+}
+function highlight(){
+  if (!TEXT || $('rate').hidden) return;
+  const s = document.getSelection();
+  if (!s || !s.rangeCount || s.isCollapsed){ msg('Select some words first, then press H or Mark.'); return; }
+  const r = s.getRangeAt(0), where = within(r.commonAncestorContainer, Object.keys(MARKABLE));
+  if (!where){ msg('Select words inside one of the texts (instruction, request or reply) to mark them.'); return; }
+  const pre = document.createRange(); pre.selectNodeContents($(where)); pre.setEnd(r.startContainer, r.startOffset);
+  const a = pre.toString().length, b = a + r.toString().length;
+  if (b > a) marks[where].push([a, b]);
+  paint(where); s.removeAllRanges();
+}
+function clearMarks(){ if (!rater || $('rate').hidden) return; Object.keys(MARKABLE).forEach(id => { marks[id] = []; paint(id); }); }
+
+['play', 'iplay', 'hl'].forEach(id => $(id).addEventListener('mousedown', e => e.preventDefault()));
+$('play').onclick = playSel; $('iplay').onclick = playSel;
+$('trate').onchange = () => { if (tts && speaking && tts.setRate) quiet(tts.setRate(Number($('trate').value))); $('trate').blur(); };
+$('hl').onclick = highlight; $('clr').onclick = clearMarks;
+$('prac').onclick = () => { if (rater && mode === 'real' && pset(kindOf(ITEMS[cur])).length) startPractice(kindOf(ITEMS[cur])); };
+$('prev').onclick = back;
+$('jump').onchange = e => { e.target.blur(); goto(parseInt(e.target.value, 10)); };
 $('slow').onclick = () => { const v = $('vid'); v.playbackRate = v.playbackRate === 1 ? SLOW : 1; setSpeedLabel(); };
 $('replay').onclick = () => { const v = $('vid'); v.currentTime = 0; v.play().catch(() => {}); };
-$('switch').onclick = () => { document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = true; $('intro').hidden = false; rater = null; $('who').textContent = 'Pick a rater'; $('start').disabled = true; $('start').textContent = 'Pick a rater first'; setProg(); drawRaters(); window.scrollTo(0, 0); };
+$('switch').onclick = () => { if (speaking) stopSpeak(); mode = 'real'; feedback = false; document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = true; $('intro').hidden = false; rater = null; $('who').textContent = 'Pick a rater'; $('start').disabled = true; $('start').textContent = 'Pick a rater first'; setProg(); drawRaters(); window.scrollTo(0, 0); };
 $('nextrater').onclick = () => $('switch').click();
-$('review').onclick = () => { document.body.classList.add('rating'); $('done').hidden = true; $('rate').hidden = false; fillJump(); show(0); };
-$('start').onclick = () => { if (!rater) return; document.body.classList.add('rating'); $('intro').hidden = true; $('rate').hidden = false; fillJump(); const k = ITEMS.findIndex(x => !complete(all[rater][x.id])); show(k < 0 ? 0 : k); };
+$('review').onclick = () => { document.body.classList.add('rating'); $('done').hidden = true; $('rate').hidden = false; fillJump(); goto(0); };
+$('start').onclick = () => { if (!rater) return; document.body.classList.add('rating'); $('intro').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); const k = ITEMS.findIndex(x => !complete(x, all[rater][x.id])); goto(k < 0 ? 0 : k); };
+$('dh').textContent = 'All '+NOUN+'s rated. Thank you.';
 document.addEventListener('keydown', e => {
-  if ($('rate').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tg = e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
   const u = e.key.toUpperCase();
-  if (e.key === 'ArrowLeft'){ e.preventDefault(); show(cur-1); return; }
-  if (u === 'R'){ $('replay').click(); return; }
-  if (u === 'S'){ $('slow').click(); return; }
-  if (u === 'Y' || u === 'N'){ const q = firstOpen() || QS[QS.length-1]; answer(q.key, u === 'Y' ? 'yes' : 'no'); }
+  if (u === 'P' && (!$('rate').hidden || !$('intro').hidden)){ e.preventDefault(); playSel(); return; }
+  if ($('rate').hidden) return;
+  if (feedback){ if (e.key === 'Enter'){ e.preventDefault(); nextPractice(); } return; }
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); back(); return; }
+  if (TEXT && u === 'H'){ e.preventDefault(); highlight(); return; }
+  if (!TEXT && u === 'R'){ $('replay').click(); return; }
+  if (!TEXT && u === 'S'){ $('slow').click(); return; }
+  if (u === 'Y' || u === 'N'){ const q = openQ() || qsOf(item()).slice(-1)[0]; answer(q.key, u === 'Y' ? 'yes' : 'no'); }
 });
+
 async function collect(){
   const snap = await db.collection('answers').get();
   const ids = snap.docs.map(d => d.id);
@@ -236,14 +426,20 @@ async function collect(){
   }
   return rows;
 }
+function practiceCell(answers){
+  if (!PRACTICE.length) return 'none in this kit';
+  let same = 0, tot = 0;
+  answers.filter(a => a.practice && BY_ID[a.item_id] && BY_ID[a.item_id].key).forEach(a => { const k = BY_ID[a.item_id].key; Object.keys(k).forEach(q => { tot++; if (a.answers && a.answers[q] === k[q]) same++; }); });
+  return tot ? same+' of '+tot+' answers same as owner' : 'not done';
+}
 async function ownerRefresh(){
   const tb = $('otab'); tb.innerHTML = '';
   try {
     const rows = await collect();
-    if (!rows.length){ const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.textContent = 'No rater has saved anything yet.'; tr.append(td); tb.append(tr); }
-    rows.forEach(x => { const n = x.answers.filter(complete).length; const last = x.answers.map(a => a.saved_at || '').sort().pop() || '';
+    if (!rows.length){ const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 5; td.textContent = 'No rater has saved anything yet.'; tr.append(td); tb.append(tr); }
+    rows.forEach(x => { const n = x.answers.filter(a => REAL.has(a.item_id) && complete(BY_ID[a.item_id], a)).length; const last = x.answers.map(a => a.saved_at || '').sort().pop() || '';
       const tr = document.createElement('tr');
-      [label(x.rater)+' ('+x.account_name+')', n+' / '+N, n === N ? 'yes' : 'no', last.replace('T', ' ').slice(0, 16)].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
+      [label(x.rater)+' ('+x.account_name+')', n+' / '+N, n === N ? 'yes' : 'no', practiceCell(x.answers), last.replace('T', ' ').slice(0, 16)].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
       tb.append(tr); });
     $('omsg').textContent = rows.length+' rater(s).';
     return rows;
@@ -252,8 +448,14 @@ async function ownerRefresh(){
 async function ownerExport(){
   $('omsg').textContent = 'Collecting…';
   const rows = await ownerRefresh(); if (!rows) return;
-  const out = JSON.stringify({kit: CFG.kit_id, format: 'human-rating-yesno/v3', questions: QS.map(q => q.key), item_ids: ITEMS.map(x => x.id), exported_at: new Date().toISOString(),
-    raters: rows.map(x => ({rater: x.rater, account: x.account, answers: x.answers.map(a => ({item_id: a.item_id, answers: a.answers, seconds: a.seconds, saved_at: a.saved_at}))}))}, null, 1);
+  const keys = qs => qs.map(q => q.key);
+  const out = JSON.stringify({kit: CFG.kit_id, format: 'human-rating-yesno/v4', mode: CFG.mode, questions: keys(QS),
+    question_sets: Object.fromEntries(Object.keys(SETS).map(k => [k, keys(SETS[k].questions)])),
+    item_ids: ITEMS.map(x => x.id), item_kinds: Object.fromEntries(ITEMS.filter(x => x.kind).map(x => [x.id, x.kind])),
+    practice_ids: PRACTICE.map(x => x.id), exported_at: new Date().toISOString(),
+    note: 'practice=true marks practice answers (ids in practice_ids), never counted; plays = times the rater played selected words aloud on that item before its last save',
+    raters: rows.map(x => ({rater: x.rater, account: x.account, answers: x.answers.map(a => ({item_id: a.item_id, answers: a.answers, seconds: a.seconds,
+      plays: typeof a.plays === 'number' ? a.plays : null, practice: !!a.practice, saved_at: a.saved_at}))}))}, null, 1);
   const ta = $('ojson'); ta.hidden = false; ta.value = out;
   const dl = await use('downloads');
   if (dl){ try { await dl.save({filename: CFG.kit_id+'_answers.json', data: out}); $('omsg').textContent = 'Exported '+rows.length+' rater(s); the JSON is also in the box below.'; } catch (e) { $('omsg').textContent = 'Download not saved; copy the JSON from the box below.'; } }
@@ -265,6 +467,8 @@ async function boot(){
   const im = $('imsg');
   const timer = setTimeout(() => { im.textContent = 'Still connecting; answers can only be saved once the page connects.'; }, 10000);
   drawRaters();
+  use('tts').then(t => { tts = t; if (tts) tts.onState(({state}) => setPlaying(state !== 'idle')); if (!ttsOff && (tts || window.speechSynthesis)) showPlay(true); })
+            .catch(e => say('Reading aloud is not available here ('+((e && e.code) || 'error')+').'));
   user = await use('user'); db = await use('db'); uid = user ? await user.id() : null;
   if (user){ const me = await user.me(); if (me.isOwner){ $('owner').hidden = false; } }
   if (!db || !uid){ clearTimeout(timer); $('who').textContent = 'Not signed in'; im.textContent = 'Sign in to claude.ai to rate: answers are stored per rater.'; im.className = 'msg err'; return; }
