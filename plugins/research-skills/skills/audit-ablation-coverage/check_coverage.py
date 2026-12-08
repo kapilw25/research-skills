@@ -145,7 +145,7 @@ def blocks_of(pdf):
     n_pages = max((b["page"] for b in out), default=1)
     running = {t for t, ps in pages.items() if t and len(ps) >= max(3, n_pages // 2)}
     for c in out:
-        m = re.match(r"(Table|Figure|Fig\.)\s*\d+\s*[:.]", c["text"])
+        m = re.match(r"(Table|Figure|Fig\.)\s*[A-Z]?\d+\s*[:.]", c["text"])   # also supplement labels: "Table S3:", "Figure A1."
         if not m:
             continue
         kind = "table" if m.group(1) == "Table" else "figure"
