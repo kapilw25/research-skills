@@ -85,8 +85,13 @@ def check(rows, headers, answers, max_words):
         if len(headers) > 2 and not re.search(r"\d|\\[A-Za-z]{2,}", e): probs.append(f"row {n}: evidence has no number or number macro: {e!r}")
     return probs
 
-NUM = re.compile(r"^\s*(?:\\textbf\{|\{\\bf\s*)?\s*(?:\$-\$|\$?[-+\u2212]\$?)?\s*(?:\d|\\n[A-Z])")   # a cell that starts with a number or a number macro
-BOLD = re.compile(r"\\textbf\{\s*(?:\$?[-+]|\$-\$)?\s*(?:\d|\\n[A-Z])|\\bfseries")
+# a cell that starts with a number or a number macro; also an interval cell ("[0.81, 0.83]") and a wrapper macro whose first
+# argument is a number or number macro (\opencell{\nMot...}{0.15}), both numeric (FactorJEPA Continual, Tue Dec 8 2026)
+NUM = re.compile(r"^\s*(?:\\textbf\{|\{\\bf\s*)?\s*(?:\\opencell\{|\\[A-Za-z]+\{(?=\\n[A-Z]|[-+$\d.]))?\s*(?:\\textbf\{)?\s*\[?\s*(?:\$-\$|\$?[-+\u2212]\$?)?\s*(?:\d|\.\d|\\n[A-Z])")
+# bold: \textbf{ (or a macro the draft declares with "% bold-macro: \name") around a number, a number macro, an interval
+# ("[0.81, 0.83]") or a leading-dot number ("+.0031"); FactorJEPA Continual, Tue Dec 8 2026
+BOLD_BODY = r"\{\s*\[?\s*(?:\$?[-+]|\$-\$)?\s*(?:\d|\.\d|\\n[A-Z])"
+BOLD = re.compile(r"\\textbf" + BOLD_BODY + r"|\\bfseries")
 
 def expand(path, seen=None):
     r"""The .tex text with every \input{...} pulled in (relative to the including file), comments kept for rule lines."""
@@ -134,6 +139,9 @@ def scan(path):
     probs, lines = [], []
     text = expand(path)
     found = tables(text)
+    global BOLD
+    extra = re.findall(r"%\s*bold-macro:\s*\\([A-Za-z]+)", text)
+    BOLD = re.compile(r"\\(?:" + "|".join(["textbf"] + extra) + r")" + BOLD_BODY + r"|\\bfseries")
     body_text = re.sub(r"\\begin\{(table\*?)\}.*?\\end\{\1\}", lambda m: " " * len(m.group(0)), text, flags=re.S)
     order = []                                  # (label, first-column labels) of every table, for the same-order rule
     for lab, cap, head, data, off, pos, nodir in found:
