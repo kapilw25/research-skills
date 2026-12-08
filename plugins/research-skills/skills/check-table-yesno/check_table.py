@@ -116,14 +116,36 @@ def tables(text):
                 if raw: rr.append([c.strip() for c in re.split(r"(?<!\\)&", raw)])
             return rr
         off = re.search(r"%\s*table-format:\s*off", env) and re.search(r"%\s*why:", env)
-        out.append((lab.group(1) if lab else "(no label)", caption, rows(head), rows(data), bool(off)))
+        nodir = re.search(r"%\s*direction:\s*none", env) and re.search(r"%\s*why:", env)
+        out.append((lab.group(1) if lab else "(no label)", caption, rows(head), rows(data), bool(off), m.start(), bool(nodir)))
     return out
 
 def scan(path):
     """Every table: a numeric table needs a bold number in every row or in every column, and a caption that says what bold
     means; a word table must be Check | Answer | Evidence. Returns (problems, per-table verdict lines)."""
     probs, lines = [], []
-    for lab, cap, head, data, off in tables(expand(path)):
+    text = expand(path)
+    found = tables(text)
+    body_text = re.sub(r"\\begin\{(table\*?)\}.*?\\end\{\1\}", lambda m: " " * len(m.group(0)), text, flags=re.S)
+    order = []                                  # (label, first-column labels) of every table, for the same-order rule
+    for lab, cap, head, data, off, pos, nodir in found:
+        # rule 4: the text cites the table before the float starts
+        ref = re.search(r"\\(?:ref|autoref|cref|Cref)\{%s\}" % re.escape(lab), body_text)
+        if lab != "(no label)" and (not ref or ref.start() > pos):
+            probs.append(f"{lab}: " + ("never cited in the text" if not ref else "first cited after the float; cite it in the text above"))
+        if off: continue
+        # rule 3: no number printed smaller than the caption (\tiny or \scriptsize around a number inside a cell)
+        tiny = [c for r in data for c in r if re.search(r"\\(?:tiny|scriptsize)\b[^}]*\d", c)]
+        if tiny: probs.append(f"{lab}: {len(tiny)} cell(s) print a number in \\tiny or \\scriptsize, e.g. {tiny[0][:50]!r}")
+        labels = [strip_tex(r[0]) for r in data if r and r[0].strip() and not r[0].startswith("\\multicolumn")]
+        order.append((lab, labels))
+    for i in range(len(order)):                 # rule 2: two tables that share row labels list them in the same order
+        for j in range(i + 1, len(order)):
+            (la, a), (lb, b) = order[i], order[j]
+            common = [x for x in a if x in b]
+            if len(common) > 1 and common != [x for x in b if x in common]:
+                probs.append(f"{la} and {lb}: shared rows in a different order ({', '.join(common)} vs {', '.join(x for x in b if x in common)})")
+    for lab, cap, head, data, off, pos, nodir in found:
         if off: lines.append(f"SKIP {lab}: table-format off (reason in its % why: line)"); continue
         hdr = [strip_tex(c).lower() for c in (head[-1] if head else [])]
         if hdr[:3] == ["check", "answer", "evidence"]:
@@ -142,6 +164,13 @@ def scan(path):
         col_ok = all(any(k < len(r) and BOLD.search(r[k]) for r in drows) for k in cols)
         cap_ok = "bold" in cap.lower()
         p = []
+        arrow = re.compile(r"\\uparrow|\\downarrow|\u2191|\u2193")
+        hdr_cells = head[-1] if head else []
+        col_arrows = cols and all(k < len(hdr_cells) and arrow.search(hdr_cells[k]) for k in cols)
+        row_arrows = all(arrow.search(r[0]) for r in drows)
+        if not (col_arrows or row_arrows or nodir):
+            p.append(f"{lab}: no direction arrow ($\\uparrow$ higher is better, $\\downarrow$ lower) in every numeric column header or row label"
+                     " (or '% direction: none' with a '% why:' line)")
         if not (row_ok or col_ok):
             miss_r = [n + 1 for n, r in enumerate(drows) if not any(BOLD.search(c) for c in r)]
             miss_c = [k + 1 for k in cols if not any(k < len(r) and BOLD.search(r[k]) for r in drows)]
@@ -166,16 +195,26 @@ Does a random agent score zero? & Yes & 0 steps in \rcWalks{} chains \\
              ("PASS Markdown table under a heading", not check(md_rows(md, "Checks"), ["Check", "Answer", "Evidence"], ["Yes", "No"], 12))]
     import os, tempfile
     d = tempfile.mkdtemp()
-    num_ok = r"""\begin{table}\begin{tabular}{lcc}\toprule Model & A & B \\ \midrule
+    num_ok = r"""See Table~\ref{tab:n}, Table~\ref{tab:checks} and Table~\ref{tab:w}.
+\begin{table}\begin{tabular}{lcc}\toprule Model & A $\uparrow$ & B $\uparrow$ \\ \midrule
 x & \textbf{0.51} & 0.10 \\ y & 0.20 & \textbf{0.30} \\ \bottomrule\end{tabular}\caption{Gaps. Bold: largest per row.}\label{tab:n}\end{table}"""
     num_bad = num_ok.replace("\\textbf{0.51}", "0.51").replace("Bold: largest per row.", "")
     word = r"""\begin{table}\begin{tabular}{lll}\toprule Tier & Failure & Decision \\ \midrule
 High & it refuses safe requests & restrict \\ \bottomrule\end{tabular}\caption{Tiers.}\label{tab:w}\end{table}"""
     grp = good.replace("\\midrule\n", "\\midrule\n\\multicolumn{3}{l}{\\emph{Tier one}} \\\\\n")
-    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word)):
+    rules = r"""\begin{table}\begin{tabular}{lc}\toprule Model & A $\uparrow$ \\ \midrule
+x & \textbf{0.5}{\tiny$\pm$.03} \\ y & 0.2{\tiny$\pm$.03} \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:r1}\end{table}
+Table~\ref{tab:r1} and Table~\ref{tab:r2}.
+\begin{table}\begin{tabular}{lc}\toprule Model & A \\ \midrule
+y & \textbf{0.4} \\ x & 0.1 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:r2}\end{table}"""
+    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word), ("rules.tex", rules)):
         open(os.path.join(d, name), "w").write(body)
-    cases += [("PASS numeric table with a bold number in every row, and a yes/no table with a group row", not scan(os.path.join(d, "ok.tex"))[0]),
-              ("FAIL numeric table with a row and a column without bold and no bold note, and a word table", len(scan(os.path.join(d, "bad.tex"))[0]) == 3)]
+    cases += [("PASS numeric table with arrows and a bold number in every row, and a yes/no table with a group row, both cited first",
+               not scan(os.path.join(d, "ok.tex"))[0]),
+              ("FAIL numeric table with a row and a column without bold and no bold note, and a word table",
+               len(scan(os.path.join(d, "bad.tex"))[0]) == 3),
+              ("FAIL cited after its float, a number in \\tiny, a header without an arrow, shared rows in another order",
+               len(scan(os.path.join(d, "rules.tex"))[0]) == 4)]
     ok = 0
     for n, g in cases: ok += bool(g); print(("ok   " if g else "FAIL ") + n)
     print(f"selftest {ok}/{len(cases)}"); return 0 if ok == len(cases) else 1

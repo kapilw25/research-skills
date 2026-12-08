@@ -1,6 +1,6 @@
 ---
 name: check-table-yesno
-description: Every table in a paper draft passes one of two formats. A table of numbers carries a bold number in every row or every column, with the caption saying what bold means. A table of words (checks, sanity tests, validations, ablation outcomes, severity tiers) becomes the reviewer-fast Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators; a group row spanning all columns may label a block (a tier). check_table.py refuses a single table that drifts back, and --all scans every table of a draft (\input followed). Use when the owner says a table is too wordy, asks for yes/no, binary, bold, reviewer-friendly or "5-year-old" tables, when writing any new table, and before a submission build.
+description: Every table in a paper draft passes one of two formats. A table of numbers carries a bold number in every row or every column, with the caption saying what bold means. A table of words (checks, sanity tests, validations, ablation outcomes, severity tiers) becomes the reviewer-fast Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators; a group row spanning all columns may label a block (a tier). check_table.py refuses a single table that drifts back, and --all scans every table of a draft (\input followed), also for direction arrows, the same row order across tables, numbers in \tiny and tables cited before they appear. Use when the owner says a table is too wordy, asks for yes/no, binary, bold, reviewer-friendly or "5-year-old" tables, when writing any new table, and before a submission build.
 ---
 
 # /check-table-yesno: a reviewer reads the Answer column in five seconds
@@ -43,6 +43,16 @@ old, format: /check-table-yesno"; "update the SKILL so that above 2 and other ta
 | words | Check \| Answer (Yes/No) \| Evidence; a `\multicolumn{3}` group row may name a block (a severity tier and its decision) | a word table in any other shape |
 | a verbatim quote, a licence, a reviewer's words | `% table-format: off` plus `% why: <reason>` inside the table | the switch without a reason |
 
+Four more rules for every table (owner picks, Tue Dec 8 2026 ~3:25 AM PST, all four of the offered options):
+
+| 📏 Rule | ✅ Required | ❌ Refused |
+|---|---|---|
+| Direction | `$\uparrow$` (higher is better) or `$\downarrow$` in every numeric column header, or in every row label when bold runs per row | a numeric table with no arrows, unless `% direction: none` and `% why:` say no direction applies |
+| Same order | two tables that share row labels (models, methods) list them in the same order and spelling | shared rows in another order |
+| Readable numbers | every number at the table's own size | a number inside `\tiny` or `\scriptsize` in a cell (the old `{\tiny$\pm$.03}` half-widths): print `$\pm$.03` at full size or move the intervals to a second line |
+| Cited first | the text cites the table (`\ref`) before the float starts | a table never cited, or first cited only after it appears |
+
+
 How to pick the bold, so it means something:
 
 - **Bold the best point estimate in the direction the caption names** (largest gap, highest accuracy, lowest error). Per row when each
@@ -64,8 +74,8 @@ Wire it into the draft's build next to the e2e audit. The other table rules stay
 metric cell and a declared bold rule (audit-paper-e2e-draft), no cell token joining more than 2 words (tables-joined-words), every
 table cited in the text (audit-paper-e2e-draft).
 
-First run (Tue Dec 8 2026): SwiPO Bench2Evidence 5 of 5 tables pass after the change (Tables 1 and 2 generated with bold, Table 3
-bold by column, Tables 4 and 5 yes/no); the ACL 2027 draft has 14 problems in 18 tables, to fix before its own submission.
+First run (Tue Dec 8 2026, before the four rules above): SwiPO Bench2Evidence 5 of 5 tables pass after the change (Tables 1 and 2 generated with bold, Table 3
+bold by column, Tables 4 and 5 yes/no); the ACL 2027 draft has 14 problems in 18 tables, to fix before its own submission. With the four rules, the submitted Bench2Evidence PDF shows 6 more (arrows in Tables 1 to 3, tiny half-widths in Tables 2 and 3, Table 4 cited after its float): the ACL and ICML drafts fix these.
 
 ## Step 1: write each row
 
