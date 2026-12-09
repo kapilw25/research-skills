@@ -1,6 +1,6 @@
 {
   "name": "research-skills",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Paper checklist and ablation coverage audits, yes/no human rating of video clips and text answers, before/after PDF crops, venue judge kits, page reading audits from pictures, robotic-tone checks, goal-first decision questions, a GPU utilization watchdog, reviewer-fast yes/no check tables and a one-folder knowledge base check (every figure, table and number stored once, used by every open draft and site), a per-project quiet mode (one-line replies, held by hooks) and a table gate that keeps every cell token to 2 joined words so columns wrap",
   "author": {
     "name": "kapilw25"

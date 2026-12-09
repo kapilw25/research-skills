@@ -1,5 +1,5 @@
 {
-  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused.",
+  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -23,6 +23,11 @@
           {
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/ai_signature_gate.py\" --stop",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/no_deferral_gate.py\" --stop",
             "timeout": 10
           }
         ]

@@ -28,6 +28,15 @@ holds a semicolon, `--`, an em or en dash, an ellipsis glyph, curly quotes, "!",
 Furthermore, Notably ...) or one of about 55 stock LLM words is refused once with the hits. The same script checks paper sources:
 `python3 -I plugins/research-skills/hooks/ai_signature_gate.py <draft>/0_main.tex` (follows `\input`, exit 1 on any hit).
 
+Hardcoded hook, no skill and no agent: [no_deferral_gate.py](plugins/research-skills/hooks/no_deferral_gate.py) runs at every
+stop. A line of the final reply that parks work ("needs code", "not built yet", "I build X next", "after the queue finishes",
+"for after the deadline", "deferred") is refused once, unless the same line names an owner-only blocker (the owner's go,
+a credential, a licence, money) or says the work runs now and the turn really started it (an Agent call, an Edit or Write
+to a code or config file, or a test or SANITY run). A "building now" claim with no such call is refused too. It follows the
+common Stop-hook practice: `{"decision": "block", "reason": ...}`, an early exit on `stop_hook_active`, at most 2 refusals
+in 10 minutes. Selftest: `python3 -I plugins/research-skills/hooks/no_deferral_gate.py --selftest` (10 of 10, built on the
+Dec 8 2026 reply that set it off).
+
 The checklist is built from the NeurIPS 2026 paper checklist and reviewer guidelines, the AAAI-27 submission rules and
 reproducibility checklist, the ICLR 2026 author guide and LLM policy, and community pre-submission lists; the sources are listed
 in the skill.
