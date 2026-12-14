@@ -19,6 +19,7 @@ inside the project that uses it.
 | [check table yesno](plugins/research-skills/skills/check-table-yesno/SKILL.md) | a table of checks rewritten as Check (a yes/no question) \| Answer (Yes or No only) \| Evidence (numbers with denominators), and a checker, which refuses a LaTeX or Markdown table that drifts back (labels, "Partly", evidence with no number) |
 | [quiet mode](plugins/research-skills/skills/quiet-mode/SKILL.md) | nothing while on: the owner's "quiet mode on" / "quiet mode off" flips a per-project switch; while on, hooks keep every reply to one line with no mid-turn status updates unless the owner asks for detail |
 | [tables joined words](plugins/research-skills/skills/tables-joined-words/SKILL.md) | every table cell token that joins more than 2 words (a hyphen chain, a raw domain as a link label), with the fix; its checker exits 1 on any hit in a .md file or a chat reply draft |
+| [sync official review](plugins/research-skills/skills/sync-official-review/SKILL.md) | a new official review in the project's official review folder: a tidy copy with every review word kept and PII removed (word check), one ELI5 card per reviewer point, its points merged into the review TODOs with live status dots and one picture per section, the decision recorded; a hook notices raw pastes |
 
 Each skill runs as `/research-skills:<folder name>`, for example `/research-skills:quiet-mode`; the link opens its SKILL.md.
 

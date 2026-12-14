@@ -1,5 +1,5 @@
 {
-  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker.",
+  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker. sync-official-review: a raw official-review paste (or, with a profile, a review with no cards) is reported to the session once per file version.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -8,6 +8,11 @@
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/quiet-mode/quiet_mode.py\" --prompt",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/skills/sync-official-review/review_watch.py\" --prompt",
+            "timeout": 10
           }
         ]
       }
