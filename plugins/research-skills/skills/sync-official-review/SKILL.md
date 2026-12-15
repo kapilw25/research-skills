@@ -25,7 +25,7 @@ whose dot turns green when the work is done.
 | `decision_targets` | files and pages where the decision is recorded | none |
 | `notes` | project rules the session must keep (double-blind venues, frozen drafts) | none |
 
-Notes: (1) default `overleaf/official_review`, cards in `visuals/cards.json`; (2) `AAAI_2027_Workshop_MATH4AI` becomes `MATH4AI`; (3) the key is `raw_backup_dir`; (4) `<venue>_submitted_frozen.pdf`; (5) the template is `rows_good_bad`.
+Notes: (1) default `overleaf/official_review`, cards in `visuals/cards.json`; (2) the `_review` ending is always dropped, then the regex: `AAAI_2027_Workshop_MATH4AI_review` becomes `MATH4AI`; (3) the key is `raw_backup_dir`; (4) `<venue>_submitted_frozen.pdf`; (5) the template is `rows_good_bad`.
 
 ## Step 0: the hook (automatic)
 
@@ -37,7 +37,9 @@ Selftest: `python3 -I <this skill's folder>/review_watch.py --selftest` (6 of 6)
 ## Step 1: back up the raw paste, then tidy it
 
 1. Copy the raw paste to `raw_backup_dir` before touching it: it carries author names and the logged-in user, and never goes in the repo.
-2. Rewrite the .md in place, in page order, the way the earlier copies in the folder look:
+2. Rewrite the .md in place, in page order, the way the earlier copies in the folder look, and name it `<venue>_review.md` beside
+   `<venue>_submitted_frozen.pdf` (owner, Tue Dec 15 2026: "add _review as suffix to review only *.md files"); a paste saved under another
+   name is renamed with `git mv` and every link to it moves in the same change (`grep -rn "<old name>"` prints nothing afterwards):
 
 | 🧩 Part | ✅ Rule |
 |---|---|

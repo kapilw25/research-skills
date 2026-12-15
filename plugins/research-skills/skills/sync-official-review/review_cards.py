@@ -547,7 +547,8 @@ def run_dir(reviews, stem_strip):
         path = os.path.join(reviews, fname)
         lines = open(path, encoding="utf-8").read().split("\n")
         before = words("\n".join(lines))
-        stem = re.sub(stem_strip, "", fname[:-3]) if stem_strip else fname[:-3]
+        stem = re.sub(r"_review$", "", fname[:-3])  # <venue>_review.md (Dec 15 2026): the card folder keeps the venue name
+        stem = re.sub(stem_strip, "", stem) if stem_strip else stem
         os.makedirs(os.path.join(here, stem), exist_ok=True)
         located = []
         for c in cs:

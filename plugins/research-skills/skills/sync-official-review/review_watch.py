@@ -65,8 +65,9 @@ def prompt_hook(data, state_dir=STATE_DIR):
         return None
     items = "; ".join(f"{os.path.relpath(p, root)} ({why})" for p, why in new)
     return ("sync-official-review: " + items + ". Run /research-skills:sync-official-review for each (owner pick Mon Dec 14 2026, "
-            "AUTO-SYNC): back the raw paste up off the repo, tidy it with every review word kept and PII removed, one ELI5 card per reviewer "
-            "point, merge its points into the review TODOs, record the decision. Say so in one line if the owner's message is about something else.")
+            "AUTO-SYNC): back the raw paste up off the repo, tidy it with every review word kept and PII removed, save it as <venue>_review.md "
+            "(rename the paste and move every link to it), one ELI5 card per reviewer point, merge its points into the review TODOs, record "
+            "the decision. Say so in one line if the owner's message is about something else.")
 
 
 def selftest():
