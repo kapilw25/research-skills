@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Status dots and one picture per section for the review TODO file, from the task statuses in the project's living TODO files.
     python3 -I todo_status.py [--root <project>] [--profile <profile.md>]   # rewrites the dots of the two fix columns and the section pictures
+    python3 -I todo_status.py --selftest
+With todo.resources in the profile, a fourth column says what each row still needs (GPU, raters, CPU ...): the kinds of its tasks that
+are not done or skipped. A task's kind comes from its section heading in the living TODO file (resources.sections), unless its Status
+cell carries a marker emoji (resources.markers), which then replaces it.
 """
 import argparse
 import os
@@ -36,12 +40,15 @@ def state(cell):
     return None
 
 
-def task_status(paths, task_id):
-    found = {}
+def task_status(paths, task_id, res=None):
+    """Status of every task id in the living TODO files, and (with res) the kinds of work each still needs."""
+    found, kinds = {}, {}
     rx = re.compile(rf"^({task_id})$")
     for path in paths:
-        head = None
+        head, section = None, ""
         for line in open(path, encoding="utf-8"):
+            if line.startswith("## "):
+                section = line[3:].strip()
             if not line.startswith("|"):
                 head = None
                 continue
@@ -53,7 +60,34 @@ def task_status(paths, task_id):
             col = next((i for i, h in enumerate(head) if "Status" in h), None)
             if m and col is not None and col < len(cells) and state(cells[col]):
                 found[m.group(1)] = state(cells[col])
-    return found
+                if res:
+                    marks = [k for e, k in res.get("markers", {}).items() if e in cells[col]]
+                    sec = [k for name, k in res.get("sections", {}).items() if section == name or section.split(" ", 1)[-1] == name]
+                    kinds[m.group(1)] = marks or sec
+    return (found, kinds) if res else found
+
+
+def needs(ids, status, kinds, res, ours):
+    """The fourth column: what the row's unfinished tasks need, in the profile's kind order."""
+    if not ids:
+        return res["kinds"]["dropped" if ours == "skip" else "untracked"]
+    left = [x for x in ids if status.get(x) not in ("done", "skip")]
+    if not left:
+        return res["kinds"]["done" if any(status.get(x) == "done" for x in ids) else "dropped"]
+    want = {k for x in left for k in kinds.get(x, [])}
+    if any(not kinds.get(x) for x in left):
+        want.add("untracked")
+    return " ".join(v for k, v in res["kinds"].items() if k in want)
+
+
+def add_column(lines, row_rx, header):
+    """Give every table of review rows a fourth header cell once (idempotent)."""
+    for i in range(1, len(lines) - 1):
+        if lines[i].startswith("|---") and row_rx.match(lines[i + 1]):
+            head = [c for c in lines[i - 1].strip().strip("|").split("|")]
+            if len(head) == 3:
+                lines[i - 1] = lines[i - 1].rstrip() + f" {header} |"
+                lines[i] = "|---|---|---|---|"
 
 
 def combine(states):
@@ -215,10 +249,16 @@ def main():
         return 0
     target = os.path.join(args.root, t["file"])
     here = os.path.dirname(target)
-    status = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"])
+    res = t["resources"]
+    if res:
+        status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"], res)
+    else:
+        status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"]), {}
     id_rx = re.compile(rf"(?<![\w-])({t['task_id']})(?![\w-])")
     row_rx = re.compile(rf"^\| \*\*({t['row_id']})\*\*")
     lines = open(target, encoding="utf-8").read().split("\n")
+    if res:
+        add_column(lines, row_rx, res["header"])
     unknown, rows, sections, title = set(), 0, {}, None
     for i, line in enumerate(lines):
         if line.startswith("## "):
@@ -235,6 +275,8 @@ def main():
         cover = t["cover"].get(oid, "full")
         theirs = "skip" if cover == "none" else ("part" if cover == "part" and ours == "done" else ours)
         lines[i] = f"|{issue}| {DOT[theirs]} {strip_dot(ask)} | {DOT[ours]} {strip_dot(fix)} |"
+        if res:
+            lines[i] += f" {needs(ids, status, kinds, res, ours)} |"
         sections.setdefault(title, []).append((oid, theirs, ours))
         rows += 1
     if unknown:
@@ -272,5 +314,36 @@ def main():
     return 0
 
 
+def selftest():
+    """The needs column on a tiny living file: section kinds, a marker that replaces one, done, dropped and untracked rows."""
+    import tempfile
+    res = {"header": "🧰 Needs", "kinds": {"gpu": "🖥️ GPU", "raters": "👥 raters", "cpu": "✍️ CPU", "api": "💵 API", "owner": "👤 owner",
+           "done": "✅ done", "untracked": "❔ untracked", "dropped": "⚪ dropped"},
+           "sections": {"Human rating": "raters", "Non-GPU tasks": "cpu", "GPU tasks": "gpu"}, "markers": {"👥": "raters", "👤": "owner", "💵": "api"}}
+    living = ("## 🖥️ GPU tasks\n\n| # | Task | Status |\n|---|---|---|\n| G1 | run | ⏳ |\n| G2 | old | ✅ |\n\n"
+              "## ✍️ Non-GPU tasks\n\n| # | Task | Status |\n|---|---|---|\n| N1 | stats | 🟡 👥 human kappa left |\n| N2 | repo | 🔴 👤 mirror |\n| N3 | write | 🔴 |\n\n"
+              "## 👥 Human rating\n\n| # | Task | Status |\n|---|---|---|\n| H1 | rate | 🟡 |\n\n"
+              "## 📝 Critiques\n\n| # | Critique | Status |\n|---|---|---|\n| R1 | no marker | 🔴 |\n")
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "living.md")
+        open(p, "w", encoding="utf-8").write(living)
+        status, kinds = task_status([p], r"[GHNR]\d+", res)
+    cases = [(["G1", "G2"], "open", "🖥️ GPU"), (["G2"], "done", "✅ done"), (["N1", "H1"], "part", "👥 raters"),
+             (["N2", "G1"], "open", "🖥️ GPU 👤 owner"), ([], "open", "❔ untracked"), ([], "skip", "⚪ dropped"),
+             (["R1"], "open", "❔ untracked"), (["N3"], "open", "✍️ CPU")]
+    bad = [(c, needs(c[0], status, kinds, res, c[1])) for c in cases if needs(c[0], status, kinds, res, c[1]) != c[2]]
+    lines = ["| A | B | C |", "|---|---|---|", "| **O1** x | y | z |"]
+    add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
+    add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
+    if lines[:2] != ["| A | B | C | 🧰 Needs |", "|---|---|---|---|"]:
+        bad.append(("header", lines[:2]))
+    for b in bad:
+        print("FAIL", b)
+    print(f"selftest: {len(cases) + 1 - len(bad)} of {len(cases) + 1} passed")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())

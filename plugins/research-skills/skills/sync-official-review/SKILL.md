@@ -93,6 +93,23 @@ Dots: 🟢 done · 🟡 partly or running · 🔵 queued · 🔴 open · ⚪ ski
 (roads, race, board, doors, grid, page, box, receipt), every issue with its reviewer dot and our dot, and two bars (reviewer asks met, our
 fixes). Run it from the project's 15-minute cron so the dots and pictures follow the living TODO file.
 
+Needs column (owner, Mon Dec 14 2026: "should we add 1 more column for {resources: {human-rater, GPU, non-GPU, etc}} ... keep the column as
+concise as possible"; picks: filled by the script, only what is left, an emoji plus one word each, GPU and CPU must look different). With
+`todo.resources` in the profile, every table of review rows gets a fourth column, for example `🖥️ GPU 👥 raters`: the kinds of work its
+unfinished tasks still need. A task's kind comes from its section heading in the living TODO file (`resources.sections`, heading text
+without its emoji), unless its Status cell carries a marker emoji (`resources.markers`), which then replaces it, so a partly done task
+names only what is left. A row whose tasks are all done shows the `done` kind, a row with no task id `untracked` (or `dropped` when its fix
+is skipped). `kinds` must name done, untracked, dropped and every kind the sections and markers use. Selftest: `todo_status.py --selftest`
+(9 of 9).
+
+```json
+"resources": {"header": "🧰 Needs",
+  "kinds": {"gpu": "🖥️ GPU", "raters": "👥 raters", "cpu": "✍️ CPU", "api": "💵 API", "owner": "👤 owner", "done": "✅ done",
+            "untracked": "❔ untracked", "dropped": "⚪ dropped"},
+  "sections": {"Human rating": "raters", "Non-GPU tasks": "cpu", "GPU tasks": "gpu"},
+  "markers": {"👥": "raters", "✍️": "cpu", "🖥️": "gpu", "💵": "api", "👤": "owner"}}
+```
+
 ## Step 4: record the decision
 
 Every entry of `decision_targets` (a submissions table, a venue table, a deadlines page) gets the decision, the date, the ratings and a link
