@@ -29,11 +29,11 @@ def state(cell):
     c = cell.strip()
     if c.startswith("✅"):
         return "done"
-    if c.startswith("🟡"):
+    if c.startswith(("🟡", "🏃")):     # 🏃 running (hospitalbench-lab legend, Tue Dec 15 2026): partly done
         return "part"
-    if c.startswith("⏳"):
+    if c.startswith(("⏳", "🔒")):     # 🔒 locked until a planned later step: queued
         return "queued"
-    if c.startswith("🔴"):
+    if c.startswith(("🔴", "⛔")):     # ⛔ blocked: still open work
         return "open"
     if c.startswith(("⚪", "🔵", "🗑️")):
         return "skip"
@@ -323,7 +323,8 @@ def selftest():
     living = ("## 🖥️ GPU tasks\n\n| # | Task | Status |\n|---|---|---|\n| G1 | run | ⏳ |\n| G2 | old | ✅ |\n\n"
               "## ✍️ Non-GPU tasks\n\n| # | Task | Status |\n|---|---|---|\n| N1 | stats | 🟡 👥 human kappa left |\n| N2 | repo | 🔴 👤 mirror |\n| N3 | write | 🔴 |\n\n"
               "## 👥 Human rating\n\n| # | Task | Status |\n|---|---|---|\n| H1 | rate | 🟡 |\n\n"
-              "## 📝 Critiques\n\n| # | Critique | Status |\n|---|---|---|\n| R1 | no marker | 🔴 |\n")
+              "## 📝 Critiques\n\n| # | Critique | Status |\n|---|---|---|\n| R1 | no marker | 🔴 |\n"
+              "| R2 | running | 🏃 run 3 of 9 |\n| R3 | blocked | ⛔ crashes |\n| R4 | locked | 🔒 final test |\n")
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "living.md")
         open(p, "w", encoding="utf-8").write(living)
@@ -332,6 +333,8 @@ def selftest():
              (["N2", "G1"], "open", "🖥️ GPU 👤 owner"), ([], "open", "❔ untracked"), ([], "skip", "⚪ dropped"),
              (["R1"], "open", "❔ untracked"), (["N3"], "open", "✍️ CPU")]
     bad = [(c, needs(c[0], status, kinds, res, c[1])) for c in cases if needs(c[0], status, kinds, res, c[1]) != c[2]]
+    want = {"R2": "part", "R3": "open", "R4": "queued"}   # running, blocked and locked symbols are read, not refused as unknown
+    bad += [(k, status.get(k)) for k, v in want.items() if status.get(k) != v]
     lines = ["| A | B | C |", "|---|---|---|", "| **O1** x | y | z |"]
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
@@ -339,7 +342,7 @@ def selftest():
         bad.append(("header", lines[:2]))
     for b in bad:
         print("FAIL", b)
-    print(f"selftest: {len(cases) + 1 - len(bad)} of {len(cases) + 1} passed")
+    print(f"selftest: {len(cases) + 4 - len(bad)} of {len(cases) + 4} passed")
     return 1 if bad else 0
 
 

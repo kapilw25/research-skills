@@ -91,7 +91,9 @@ In `todo.file`, one row per issue across all reviews: `| **O<n>** issue (who) | 
 python3 -I <this skill's folder>/todo_status.py --root <project>     # dots in both fix columns + one picture per section; fails on an unknown task id
 ```
 
-Dots: 🟢 done · 🟡 partly or running · 🔵 queued · 🔴 open · ⚪ skipped. Each section starts with its picture: the section's kid question, a toy
+Dots: 🟢 done · 🟡 partly or running · 🔵 queued · 🔴 open · ⚪ skipped. A living-file Status cell is read by its first symbol: ✅ done, 🟡 or 🏃 partly or running, ⏳ or 🔒 queued, 🔴 or
+⛔ open, ⚪ 🔵 or 🗑️ skipped (🏃 ⛔ 🔒 added Tue Dec 15 2026 for hospitalbench-lab's legend; before, its 8 running, blocked and locked
+tasks were refused as unknown ids). Each section starts with its picture: the section's kid question, a toy
 (roads, race, board, doors, grid, page, box, receipt), every issue with its reviewer dot and our dot, and two bars (reviewer asks met, our
 fixes). Run it from the project's 15-minute cron so the dots and pictures follow the living TODO file.
 
@@ -102,7 +104,7 @@ unfinished tasks still need. A task's kind comes from its section heading in the
 without its emoji), unless its Status cell carries a marker emoji (`resources.markers`), which then replaces it, so a partly done task
 names only what is left. A row whose tasks are all done shows the `done` kind, a row with no task id `untracked` (or `dropped` when its fix
 is skipped). `kinds` must name done, untracked, dropped and every kind the sections and markers use. Selftest: `todo_status.py --selftest`
-(9 of 9).
+(12 of 12).
 
 ```json
 "resources": {"header": "🧰 Needs",
