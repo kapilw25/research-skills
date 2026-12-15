@@ -1,6 +1,6 @@
 ---
 name: audit-robotic-tone
-description: Manual only, never run on your own - the owner calls /audit-robotic-tone <venue>/0_main.tex [--all]. Lists every sentence of a paper's abstract (and body with --all) that reads as an engineering report instead of a researcher excited about a finding, says why line by line, then gives a fresh judge with veto power one question. Reports only; it changes nothing unless the owner says so.
+description: Manual only, never run on your own - the owner calls /audit-robotic-tone <venue>/0_main.tex [--all] or a post .txt/.md. Lists every sentence of a paper's abstract (and body with --all) or of a social post that reads as an engineering report, or states a shortfall without crediting it to the work (negative framing), instead of a researcher excited about a finding, says why line by line, then gives a fresh judge with veto power one question. Reports only; it changes nothing unless the owner says so.
 ---
 
 # /audit-robotic-tone: find the lines that read like a results log
@@ -18,6 +18,8 @@ answers one question: does this sound like a researcher excited about a finding?
 ```bash
 python3 <this skill's folder>/check_tone.py <venue>/0_main.tex          # abstract only
 python3 <this skill's folder>/check_tone.py <venue>/0_main.tex --all    # plus the body, from the built PDF next to the .tex
+python3 <this skill's folder>/check_tone.py post.txt                    # a social post or note, read whole as the abstract
+python3 <this skill's folder>/check_tone.py --selftest                  # 9 of 9, including the owner's real line of Mon Dec 14 2026
 ```
 
 The abstract comes from the .tex with every macro number filled in; the body comes from the PDF (table rows skipped). A `NOTE:` line
@@ -30,6 +32,7 @@ lists any macro it could not fill. Exit 1 = ROBOTIC.
 | abstract | no finding | sentences 1-3 never state a finding as one (we show, we find, surprisingly, only two ...) |
 | abstract | number ending | the last sentence ends on a number without saying why it matters |
 | abstract | hedging | 4 or more hedges |
+| abstract | shortfall ending | the last sentence states a shortfall that no word credits to the work |
 | sentence | number dump | 2+ numbers (abstract) or 3+ (body) |
 | sentence | interval in prose | [a, b], "95% interval", "(a to b)" |
 | sentence | parenthesis stack | 2+ parentheses |
@@ -39,6 +42,13 @@ lists any macro it could not fill. Exit 1 = ROBOTIC.
 | sentence | engineering words | 2+ words from the engineering list (the profile adds and drops words) |
 | sentence | acronym soup | 4+ acronyms |
 | sentence | telegraph style | 2+ colons |
+| sentence | negative framing | a shortfall (fails, collapses, only 1 of 5, refuses N% of safe requests, over-refusal, misleading ...) with no credit (we show, we find, our checks, reveals, catches ...) |
+
+Negative framing, owner Mon Dec 14 2026: "how 'refuses 96% of safe requests.' shows that our research work is GOOD?" A shortfall
+stated bare reads as "our model fails"; the same number credited to the work ("our checks show the switch is mostly over-refusal: it
+turns down 96% of safe requests") reads as the contribution. The fix keeps the number and the claim and names who found it. Profile keys
+`failure_add` and `credit_add` take extra regexes. In a post (.txt or .md) links, hashtag and @handle lines, the line ending in "!"
+and lines under 8 words (sign-offs) are skipped.
 
 ## Step 2: the veto (a fresh judge, one question)
 
