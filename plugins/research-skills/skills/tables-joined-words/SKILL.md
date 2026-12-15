@@ -1,6 +1,6 @@
 ---
 name: tables-joined-words
-description: In ANY table (GitHub markdown, ASCII box tables in chat or in a .md, HTML tables), no visible token may join more than 2 words with - _ . / \ : or similar, because a token with no space cannot wrap, so its column takes the table's width and the right-hand columns fall off the screen. Covers link labels (show [site](url) or [OpenReview](url), never the raw domain), file paths (a 1-2 word link label), code names and hyphen chains (data-to-agent becomes data to agent). Gated by check_joined_words.py (standard-library Python, no project paths). Use whenever you write or edit a table in any repo, in a file or in a chat reply.
+description: 'In ANY table (GitHub markdown, ASCII box tables in chat or in a .md, HTML tables), no visible token may join more than 2 words with - _ . / \ : or similar, because a token with no space cannot wrap, so its column takes the table''s width and the right-hand columns fall off the screen. Covers link labels (show [site](url) or [OpenReview](url), never the raw domain), file paths (a 1-2 word link label), code names and hyphen chains (data-to-agent becomes data to agent). Gated by check_joined_words.py (standard-library Python, no project paths). Use whenever you write or edit a table in any repo, in a file or in a chat reply.'
 ---
 
 # /tables-joined-words: no cell token joins more than 2 words
