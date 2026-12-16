@@ -5,7 +5,7 @@
     keyrun --has VAST_API_KEY                               # exit 0 if set and not empty
     keyrun --compare FILE...                                # per key: set where, same or different values (no values)
 The env file: $LAB_ENV_FILE if set, else the nearest .env from the current folder upward (on the devbox each repo links it to
-/root/.repo_env, the one copy), else /root/.repo_env.
+/workspace/.env, the one copy), else /workspace/.env.
 Pairs with secret_file_gate.py (owner, Tue Dec 15 2026: "not read .env file but import the API_KEY as needed").
 """
 import os
@@ -24,7 +24,7 @@ def env_file():
         if os.path.isfile(p):
             return p
         if os.path.dirname(d) == d:
-            return "/root/.repo_env"
+            return "/workspace/.env"
         d = os.path.dirname(d)
 
 
