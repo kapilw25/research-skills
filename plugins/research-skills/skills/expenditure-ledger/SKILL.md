@@ -32,6 +32,7 @@ bill, a GPU box has no rule, or a priced model has no price. Fix the rule, never
 
 | 🔎 Evidence, strongest first | 🧩 Where |
 |---|---|
+| the box's vast label, set to the project key at rental (the ledger's label script, run by the chat that gets the SSH line) | vast.ai API |
 | the vast shell prompt `root@C.<instance id>` | the project's chat transcripts |
 | a repo note or script naming the instance | `git grep <id>` in each project |
 | the ssh target the project used that week | ssh commands in the chat transcripts, by date |
@@ -40,6 +41,12 @@ bill, a GPU box has no rule, or a priced model has no price. Fix the rule, never
 A box two projects used: split it by the start and end of each project's own GPU jobs (queue logs, `nvidia-smi` samples in the chats).
 Halve the overlap, give idle time to the project that kept the box, and write one rule row per project saying how. A box no log
 names is `unknown`, with its amount, never folded into a project.
+
+## Step 2b: hourly, by itself
+
+A devbox cron pulls the charges and the running boxes through the vast.ai API (the key reaches the script through keyrun, never
+printed), tags each new box from its label or from the chat logs (one project must hold 80% of the chat lines naming the box while it
+ran), rebuilds and pushes. A shared box or a box nothing names goes to ALERTS.md and stops the build until its rule rows exist.
 
 ## Step 3: the project's view
 
