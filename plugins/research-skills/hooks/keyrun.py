@@ -3,7 +3,9 @@
     keyrun VAST_API_KEY[,OTHER_KEY] -- <command> [args]    # only the named variables are added
     keyrun --names                                          # variable names in the env file, no values
     keyrun --has VAST_API_KEY                               # exit 0 if set and not empty
-The env file: $LAB_ENV_FILE if set, else the nearest .env from the current folder upward, else /workspace/.env.
+    keyrun --compare FILE...                                # per key: set where, same or different values (no values)
+The env file: $LAB_ENV_FILE if set, else the nearest .env from the current folder upward (on the devbox each repo links it to
+/root/.repo_env, the one copy), else /root/.repo_env.
 Pairs with secret_file_gate.py (owner, Tue Dec 15 2026: "not read .env file but import the API_KEY as needed").
 """
 import os
@@ -22,7 +24,7 @@ def env_file():
         if os.path.isfile(p):
             return p
         if os.path.dirname(d) == d:
-            return "/workspace/.env"
+            return "/root/.repo_env"
         d = os.path.dirname(d)
 
 
@@ -35,13 +37,29 @@ def parse(path):
         v = m.group(2).strip()
         if v and v[0] in "\"'" and v.count(v[0]) >= 2:
             v = v[1:v.index(v[0], 1)]
+        elif v.startswith("#"):   # KEY= # comment: an empty value
+            v = ""
         else:
             v = re.split(r"\s+#", v, maxsplit=1)[0].strip()
         out[m.group(1)] = v
     return out
 
 
+def compare(files):
+    """Per key: which files hold it and whether the values agree; never a value. Files newest first."""
+    files = sorted(files, key=os.path.getmtime, reverse=True)
+    vals = {f: parse(f) for f in files}
+    for k in sorted({k for v in vals.values() for k in v}):
+        held = [f for f in files if vals[f].get(k)]
+        groups = len({vals[f][k] for f in held})
+        print(f"{k:24s} set in {len(held)} of {len(files)}; " + ("same value" if groups <= 1 else f"{groups} different values, newest in {held[0]}"))
+    return files, vals
+
+
 def main(argv):
+    if argv[:1] == ["--compare"]:
+        compare(argv[1:])
+        return 0
     path = env_file()
     if not os.path.isfile(path):
         sys.exit(f"keyrun: no env file ({path}); set LAB_ENV_FILE")
