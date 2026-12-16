@@ -13,7 +13,14 @@ Classes per experiment x draft:
   SKIPPED                    not found and the plan says this draft leaves it out, or the experiment is closed (reason shown)
   NOT-YET                    not finished, not found, nothing to do yet
   UNVERIFIED                 only registered (no status, no result file): the owner says what it is
-Exit code: 1 if any finished experiment is MISSED in a draft that plans it, else 0."""
+  APPENDIX                   finished, shown only after the body (appendix, limitations): a gap, reviewers may stop at the page limit
+Only body hits count as coverage: the body ends at the first Limitations / References / Ethics / Appendix heading (profile
+"body_end" per draft overrides it). Number density: every body paragraph may print at most "max_numbers_paragraph" (4) numbers and
+every sentence at most "max_numbers_sentence" (2); interval ends count, citation years, table/figure/section numbers and digits
+inside names (Llama-3.1-8B, GSM8K, 5-shot) do not.
+Exit code: 1 if any finished experiment is MISSED or APPENDIX in a draft that plans it, or a body paragraph or sentence is over its
+number limit, else 0.
+    python3 check_coverage.py --selftest     # the number counter on fixed cases"""
 import argparse
 import glob
 import html
@@ -32,6 +39,44 @@ DEFAULT_STATUS_RULES = [["⚪|not planned|closed|dropped", "closed"], ["✅|\\bd
                         ["\U0001f7e1|running|training", "running"], ["⏳|queued", "queued"], ["⛔|blocked", "blocked"],
                         ["\U0001f534|open|not started|planned|needs|todo", "planned"]]
 PLACEHOLDER = r"\bn/a\b|\bpending\b|\bTBD\b|⏳|\?\?\?|\bplaceholder\b|\blands\b"
+# Owner, Wed Dec 16 2026: "All results must be encapsulated under 8-pages, assuming reviewers will not read appendix ... each
+# ablation must be covered at least at high level within main 8 pages", and "AUDIT whether too many NUMBERS (from results) are not
+# making text paragraphs difficult to read". Picked limits: at most 2 numbers per sentence, at most 4 per body paragraph.
+BODY_END = r"(?:[A-Z]?\d*\.?\s*)?(?:Limitations|References|Bibliography|Ethics Statement|Ethical Considerations|Broader Impacts?" \
+           r"|Acknowledg(?:e)?ments|Appendix|Appendices|Supplementary Material)"
+NUMBER = re.compile(r"(?<![\w.\-−+])[+\-−]?(?:\d+(?:[.,]\d+)*|\.\d+)%?(?![\w\-]|\.\d)")
+NOT_A_RESULT = [r"\b(?:Tables?|Figs?\.|Figures?|Sections?|Sec\.|Eqs?\.|Equations?|Appendix|Propositions?|Corollary|Theorem|Lemma|Algorithm|Step)"
+                r"~?\s*[A-Z]?\d+(?:\.\d+)*(?:\s*(?:and|to|,)\s*[A-Z]?\d+)*",
+                r"\b(?:19|20)\d\d[a-z]?\b", r"\[\d+(?:[,\u2013-]\s*\d+)*\]",   # references, citation years, numeric citations
+                r"(?<=[=<>\u2264\u2265\u2208])\s?[+\-\u2212]?\d+(?:\.\d+)?", r"(?<=[A-Za-z\u0370-\u03ff]\()[+\-\u2212]?\d+(?:\.\d+)?",
+                r"(?<=\b[A-Za-z\u0370-\u03ff] )\d\b"]   # math: after =, <, in f(2), and subscripts that pdftotext splits off (I 0)
+THEOREM = r"(?:Proof|Theorem|Proposition|Lemma|Corollary|Definition|Remark|Assumption)\b"
+
+
+def numbers_in(text, ignore=()):
+    """Numbers a reader has to parse in a sentence or paragraph (see the module docstring for what counts)."""
+    t = text
+    for rx in [*NOT_A_RESULT, *ignore]:
+        t = re.sub(rx, " ", t)
+    return NUMBER.findall(t)
+
+
+def sentences(text):
+    return [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z(\[])", text) if x.strip()]
+
+
+SELFTEST = [("Llama-3.1-8B and Qwen2.5-14B on GSM8K, 5-shot", 0), ("a gap of 0.27 to 0.36", 2), ("(Zhang et al., 2025) and Table 3", 0),
+            ("+0.41 [0.39, 0.44]", 3), ("on 1,222 prompts, 96% refuse", 2), ("Tables 4 and 5, Section 2, Eq. 1", 0),
+            ("selectivity \u22120.19 to 0.00", 2), ("top-p 0.9 and temperature 0.7", 2), ("Appendix Table 21 lists them", 0),
+            ("trained only at I=1, from \u03c3(0) to \u03c3(2)", 0), ("for every I \u2260 I 0 , so", 0)]
+
+
+def selftest():
+    bad = [(t, n, len(numbers_in(t))) for t, n in SELFTEST if len(numbers_in(t)) != n]
+    for t, n, got in bad:
+        print(f"FAIL: {t!r}: expected {n}, got {got} {numbers_in(t)}")
+    print(f"selftest: {len(SELFTEST) - len(bad)} of {len(SELFTEST)} pass")
+    sys.exit(1 if bad else 0)
 
 
 def find_profile(starts):
@@ -166,6 +211,42 @@ def blocks_of(pdf):
     return out
 
 
+def mark_body(blocks, end_rx=None):
+    """b["body"]: the block sits before the first end heading (a short block matching BODY_END, or the profile's body_end). On the
+    heading's page, a block counts as body when it lies in a column left of the heading or above it in the same column."""
+    rx = re.compile(end_rx or BODY_END)
+    head = next((b for b in blocks if len(b["text"].split()) <= 5 and rx.fullmatch(b["text"].strip())), None)
+    for b in blocks:
+        if head is None or b["page"] < head["page"]:
+            b["body"] = True
+        elif b["page"] > head["page"]:
+            b["body"] = False
+        else:
+            b["body"] = b["x1"] <= head["x0"] + 5 or (b["x0"] < head["x1"] and b["y1"] <= head["y0"] + 2)
+    return head
+
+
+def paragraphs(blocks, ignore=()):
+    """Body prose paragraphs in reading order; a block that does not end a sentence joins the next one that starts lower-case
+    (a paragraph broken across a column or a page)."""
+    out = []
+    for b in blocks:
+        if not b.get("body") or b["kind"] != "prose" or b["tabular"] or len(b["text"].split()) < 15:
+            continue
+        if re.match(THEOREM, b["text"]):   # a statement or proof: its digits are math, not results
+            out.append({"page": b["page"], "text": b["text"], "math": True})
+            continue
+        if out and not out[-1].get("math") and not re.search(r"[.!?:)]\s*$", out[-1]["text"]) and re.match(r"[a-z(\[]", b["text"]):
+            out[-1]["text"] += " " + b["text"]
+            continue
+        out.append({"page": b["page"], "text": b["text"]})
+    out = [p for p in out if not p.get("math")]
+    for p in out:
+        p["nums"] = len(numbers_in(p["text"], ignore))
+        p["worst"] = max(((len(numbers_in(s, ignore)), s) for s in sentences(p["text"])), default=(0, ""))
+    return out
+
+
 def find(blocks, keywords):
     hits = []
     for b in blocks:
@@ -173,7 +254,7 @@ def find(blocks, keywords):
             m = re.search(k, b["text"], re.I)
             if m:
                 s = b["text"]
-                hits.append({"page": b["page"], "kind": b["kind"], "kw": k,
+                hits.append({"page": b["page"], "kind": b["kind"], "kw": k, "body": b.get("body", True),
                              "quote": s[max(0, m.start() - 25): m.end() + 35],
                              "placeholder": bool(re.search(PLACEHOLDER, s, re.I))})
                 break
@@ -243,7 +324,10 @@ def experiment_status(e, todo, results, arms):
     return st, rows, res
 
 
-def classify(e, st, hits, plan_cell, draft):
+def classify(e, st, hits, plan_cell, draft, appendix_counts=False):
+    late = [h for h in hits if not h["body"]]
+    if st == "done" and not appendix_counts:
+        hits = [h for h in hits if h["body"]]
     best = None
     for k in ("table", "figure", "prose"):
         if any(h["kind"] == k for h in hits):
@@ -257,7 +341,9 @@ def classify(e, st, hits, plan_cell, draft):
     if st == "done":
         if best:
             return {"table": "TABLE", "figure": "FIGURE", "prose": "MENTION"}[best], hits[0]
-        return ("SKIPPED", skip_reason) if skip_reason else ("MISSED", None)
+        if skip_reason:
+            return "SKIPPED", skip_reason
+        return ("APPENDIX", late[0]) if late else ("MISSED", None)
     if st == "closed":
         return ("SKIPPED", "closed: " + (e.get("reason") or "TODO row closed")) if not best else ("SKIPPED", "stated: " + hits[0]["quote"])
     if st in ("registered", "unknown"):
@@ -287,7 +373,10 @@ def main():
     ap.add_argument("--profile")
     ap.add_argument("--root", help="project root the profile's paths are relative to (default: the folder holding .claude/)")
     ap.add_argument("--json")
+    ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
+    if a.selftest:
+        selftest()
     prof = Path(a.profile) if a.profile else find_profile([Path.cwd()])
     if prof is None:
         sys.exit(f"FATAL: no .claude/skill-profiles/{SKILL}.md above {Path.cwd()} (or pass --profile)")
@@ -308,6 +397,8 @@ def main():
     if not drafts:
         sys.exit("FATAL: no drafts given and none in the profile")
     blocks = {n: blocks_of(p) for n, p in drafts}
+    dcfg = {d["name"]: d for d in cfg.get("drafts", [])}
+    ends = {n: mark_body(blocks[n], dcfg.get(n, {}).get("body_end")) for n in blocks}
     names = [n for n, _ in drafts]
     alias = {d["name"]: d.get("plan_key", d["name"]) for d in cfg.get("drafts", [])}
     print(f"profile: {prof}\nroot: {root}\ninventory: {len(todo)} TODO rows, {len(plan)} plan rows, {len(results)} result files, "
@@ -320,12 +411,12 @@ def main():
         cells = []
         for n in names:
             hits = find(blocks[n], e["keywords"])
-            cls, ev = classify(e, st, hits, prow.get(alias.get(n, n)), alias.get(n, n))
+            cls, ev = classify(e, st, hits, prow.get(alias.get(n, n)), alias.get(n, n), cfg.get("appendix_counts", False))
             matrix.setdefault(e["id"], {})[n] = cls
             cells.append(cls)
-            if cls == "MISSED" and prow.get(alias.get(n, n), ("yes",))[0] == "yes":
+            if cls in ("MISSED", "APPENDIX") and prow.get(alias.get(n, n), ("yes",))[0] == "yes":
                 failed = True
-            if st == "done" and cls in ("MISSED", "MENTION") and e.get("table_fit", True):
+            if st == "done" and cls in ("MISSED", "APPENDIX", "MENTION") and e.get("table_fit", True):
                 gaps.append((e["name"], n, cls, f"p{ev['page']}: {ev['quote']}" if isinstance(ev, dict) else "not found"))
             if isinstance(ev, dict):
                 details.append((e["id"], n, cls, f"p{ev['page']} [{ev['kind']}] {ev['quote']}"))
@@ -336,7 +427,10 @@ def main():
     w = max(10, max(len(n) for n in names) if len(names) < 5 else 11)
     print("\n== experiment x draft")
     print(table(rows, ["ID", "Experiment", "Status", *names], [14, 30, 10, *[w] * len(names)]))
-    print("\n== finished but MISSED or mention-only where a table would fit")
+    print("\n== body ends (coverage counts only what comes before)")
+    print(table([(n, f"p{h['page']}: {h['text']}" if h else "no end heading found: the whole PDF counts as body") for n, h in ends.items()],
+                ["Draft", "First heading after the body"], [22, 60]))
+    print("\n== finished but MISSED, APPENDIX-only, or mention-only where a table would fit")
     print(table(gaps or [("-", "-", "-", "none")], ["Experiment", "Draft", "Class", "Evidence"], [30, 22, 8, 60]))
     print("\n== evidence (first hit per cell, or the skip reason)")
     print(table(details, ["ID", "Draft", "Class", "Evidence"], [14, 22, 11, 78]))
@@ -348,9 +442,21 @@ def main():
          [("result", r, "file") for r in claimed_res] + [("registry", x, "entry") for x in claimed_arms]
     print("\n== UNMAPPED inventory (add to an experiment in the profile, or to its ignore list)")
     print(table(un or [("-", "none", "-")], ["Source", "Entry", "Status"], [8, 70, 8]))
+    mp, ms = cfg.get("max_numbers_paragraph", 4), cfg.get("max_numbers_sentence", 2)
+    dense, frozen = [], {n for n, pdf in drafts if dcfg.get(n, {}).get("frozen") or (Path(pdf).parent / "FROZEN").exists()}
+    for n in names:
+        if n in frozen:   # a submitted draft (FROZEN file next to its PDF, or "frozen": true) is not rewritten
+            continue
+        for p in paragraphs(blocks[n], cfg.get("number_ignore", [])):
+            if p["nums"] > mp or p["worst"][0] > ms:
+                dense.append((n, f"p{p['page']}", p["nums"], p["worst"][0], short(p["text"], 46), short(p["worst"][1], 60)))
+    print(f"\n== number density: body paragraphs over {mp} numbers or with a sentence over {ms} (move the rest into a table); "
+          f"frozen drafts skipped: {', '.join(sorted(frozen)) or 'none'}")
+    print(table(dense or [("-", "-", "-", "-", "none", "-")], ["Draft", "Page", "Para", "Sent", "Paragraph opens", "Densest sentence"],
+                [14, 4, 4, 4, 46, 60]))
     if a.json:
-        Path(a.json).write_text(json.dumps({"matrix": matrix, "gaps": gaps, "unmapped": un}, indent=1))
-    sys.exit(1 if failed else 0)
+        Path(a.json).write_text(json.dumps({"matrix": matrix, "gaps": gaps, "unmapped": un, "number_density": dense}, indent=1))
+    sys.exit(1 if failed or (dense and cfg.get("density_gate", True)) else 0)
 
 
 if __name__ == "__main__":
