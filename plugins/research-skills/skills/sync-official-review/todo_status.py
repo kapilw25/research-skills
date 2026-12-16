@@ -67,6 +67,12 @@ def task_status(paths, task_id, res=None):
     return (found, kinds) if res else found
 
 
+def one_kind(kinds, pri):
+    """One need per task (hospitalbench-lab owner pick, Tue Dec 15 2026, "each row has only 1 Needs"): a task keeps only its first kind
+    in the profile's priority order, so a paid-model run that also needs the GPU shows as the API kind alone."""
+    return {x: ([next(k for k in pri if k in ks)] if any(k in pri for k in ks) else ks) for x, ks in kinds.items()}
+
+
 def needs(ids, status, kinds, res, ours):
     """The fourth column: what the row's unfinished tasks need, in the profile's kind order."""
     if not ids:
@@ -220,7 +226,7 @@ def picture(title, sec, rows, labels, path):
         d.ellipse((62, y, 86, y + 24), fill=RGB[theirs])
         d.ellipse((140, y, 164, y + 24), fill=RGB[ours])
         d.text((196, y), oid, font=font(19), fill=INK)
-        d.text((256, y), labels[oid], font=font(19, False), fill=INK)
+        d.text((266, y), labels.get(oid) or labels[re.sub(r"[a-z]$", "", oid)], font=font(19, False), fill=INK)
         y += 40
     yb = bar(d, 620, 240, 340, "reviewer asks met", [r[1] for r in rows])
     yb = bar(d, 620, yb + 14, 340, "our fixes", [r[2] for r in rows])
@@ -254,11 +260,20 @@ def main():
         status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"], res)
     else:
         status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"]), {}
+    if res and res.get("priority"):
+        kinds = one_kind(kinds, res["priority"])
     id_rx = re.compile(rf"(?<![\w-])({t['task_id']})(?![\w-])")
     row_rx = re.compile(rf"^\| \*\*({t['row_id']})\*\*")
     lines = open(target, encoding="utf-8").read().split("\n")
     if res:
         add_column(lines, row_rx, res["header"])
+    base = lambda o: re.sub(r"[a-z]$", "", o)   # O11a, O11b ... are sub-rows of issue O11 (one need per row)
+    issue_ids = {}
+    for line in lines:
+        m = row_rx.match(line)
+        if m:
+            c = [x for x in line.strip().strip("|").split("|")][:3]
+            issue_ids.setdefault(base(m.group(1)), []).extend(id_rx.findall(strip_dot(c[2])) + id_rx.findall(c[0]))
     unknown, rows, sections, title = set(), 0, {}, None
     for i, line in enumerate(lines):
         if line.startswith("## "):
@@ -272,8 +287,11 @@ def main():
         ids = id_rx.findall(strip_dot(fix)) + id_rx.findall(issue)
         unknown |= {x for x in ids if x not in status}
         ours = combine([status[x] for x in ids if x in status]) or ("skip" if strip_dot(fix).startswith(t["skip_marker"]) else "open")
-        cover = t["cover"].get(oid, "full")
-        theirs = "skip" if cover == "none" else ("part" if cover == "part" and ours == "done" else ours)
+        cover = t["cover"].get(oid, t["cover"].get(base(oid), "full"))
+        whole = ours
+        if oid != base(oid):   # a sub-row: the reviewer's ask is met only when every sub-row of the issue is
+            whole = combine([status[x] for x in issue_ids[base(oid)] if x in status]) or ours
+        theirs = "skip" if cover == "none" else ("part" if cover == "part" and whole == "done" else whole)
         lines[i] = f"|{issue}| {DOT[theirs]} {strip_dot(ask)} | {DOT[ours]} {strip_dot(fix)} |"
         if res:
             lines[i] += f" {needs(ids, status, kinds, res, ours)} |"
@@ -282,7 +300,8 @@ def main():
     if unknown:
         print(f"todo_status FAIL: task ids not found in {', '.join(t['sources'])}: {', '.join(sorted(unknown))}")
         return 1
-    missing = [s for s in sections if s not in t["sections"]] + [o for s in sections.values() for o, _, _ in s if o not in t["labels"]]
+    missing = [s for s in sections if s not in t["sections"]] + [o for s in sections.values() for o, _, _ in s
+                                                                  if o not in t["labels"] and base(o) not in t["labels"]]
     if t["sections"] and missing:
         print(f"todo_status FAIL: the profile has no section or label for: {', '.join(missing)}")
         return 1
@@ -335,6 +354,9 @@ def selftest():
     bad = [(c, needs(c[0], status, kinds, res, c[1])) for c in cases if needs(c[0], status, kinds, res, c[1]) != c[2]]
     want = {"R2": "part", "R3": "open", "R4": "queued"}   # running, blocked and locked symbols are read, not refused as unknown
     bad += [(k, status.get(k)) for k, v in want.items() if status.get(k) != v]
+    pri = one_kind({"G3": ["gpu", "api"], "N2": ["owner"], "N3": ["cpu"]}, ["owner", "raters", "api", "gpu", "cpu"])
+    if pri != {"G3": ["api"], "N2": ["owner"], "N3": ["cpu"]}:
+        bad.append(("one kind per task", pri))
     lines = ["| A | B | C |", "|---|---|---|", "| **O1** x | y | z |"]
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
@@ -342,7 +364,24 @@ def selftest():
         bad.append(("header", lines[:2]))
     for b in bad:
         print("FAIL", b)
-    print(f"selftest: {len(cases) + 4 - len(bad)} of {len(cases) + 4} passed")
+    # sub-rows (Tue Dec 15 2026): O1a's task is done and O1b's is open, so O1a's own dot is done but the reviewer's ask is not met yet
+    import json
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, ".claude", "skill-profiles"))
+        prof = {"todo": {"file": "review.md", "sources": ["living.md"], "row_id": r"O\d+[a-z]?", "task_id": r"[GHNR]\d+",
+                         "sections": {}, "labels": {}, "resources": res}}
+        open(os.path.join(d, ".claude", "skill-profiles", "sync-official-review.md"), "w").write("```json\n" + json.dumps(prof) + "\n```\n")
+        open(os.path.join(d, "living.md"), "w", encoding="utf-8").write(living)
+        open(os.path.join(d, "review.md"), "w", encoding="utf-8").write(
+            "## S\n\n| Issue | Ask | Fix |\n|---|---|---|\n| **O1a** x | 🔴 a | 🔴 old (G2) |\n| **O1b** same | 🔴 b | 🔴 run (G1) |\n")
+        sys.argv = ["todo_status.py", "--root", d]
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):
+            main()
+        rows = [l for l in open(os.path.join(d, "review.md"), encoding="utf-8").read().split("\n") if l.startswith("| **O1")]
+        if rows[0].split("|")[2].strip().startswith(DOT["done"]) or not rows[0].split("|")[3].strip().startswith(DOT["done"]):
+            bad.append(("sub-row dots", rows[0]))
+    print(f"selftest: {len(cases) + 6 - len(bad)} of {len(cases) + 6} passed")
     return 1 if bad else 0
 
 
