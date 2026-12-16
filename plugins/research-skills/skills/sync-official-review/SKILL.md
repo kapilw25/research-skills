@@ -104,13 +104,14 @@ unfinished tasks still need. A task's kind comes from its section heading in the
 without its emoji), unless its Status cell carries a marker emoji (`resources.markers`), which then replaces it, so a partly done task
 names only what is left. A row whose tasks are all done shows the `done` kind, a row with no task id `untracked` (or `dropped` when its fix
 is skipped). `kinds` must name done, untracked, dropped and every kind the sections and markers use. Selftest: `todo_status.py --selftest`
-(14 of 14).
+(15 of 15).
 
 One need per row (hospitalbench-lab owner, Tue Dec 15 2026: "is it possible to split the rows so that each row has only 1 Needs"; pick
 "Split: one row per need"). `resources.priority` (a list of kinds) keeps only each task's first kind in that order, so a paid-model run
 that also needs the GPU shows as `api` alone. Split an issue that needs several kinds into rows `O11a`, `O11b` ... (set `row_id` to
 `O\\d+[a-z]?`): each row lists only the tasks of its kind. The reviewer dot on every sub-row shows the whole issue, and our dot shows that
-row's tasks. `cover` and `labels` fall back to the issue's own id.
+row's tasks. `cover` and `labels` fall back to the issue's own id. Deferred work keeps its real need (owner, Tue Dec 15 2026: "mention [later(API), later(GPU)] as needed"):
+`resources.compose` {"later": {"api": "later_api", "gpu": "later_gpu"}} turns a task marked both later and API into `later_api`.
 
 ```json
 "resources": {"header": "🧰 Needs",

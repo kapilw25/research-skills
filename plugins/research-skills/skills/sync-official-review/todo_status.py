@@ -67,6 +67,19 @@ def task_status(paths, task_id, res=None):
     return (found, kinds) if res else found
 
 
+def compose(kinds, rules):
+    """Deferred work keeps its real need (hospitalbench-lab owner, Tue Dec 15 2026: "mention [later(API), later(GPU)] as needed"): a task
+    marked both `later` and `api` becomes `later_api`, per the profile's resources.compose {"later": {"api": "later_api", ...}}."""
+    out = {}
+    for x, ks in kinds.items():
+        for base_kind, m in (rules or {}).items():
+            hit = next((m[k] for k in m if k in ks), None) if base_kind in ks else None
+            if hit:
+                ks = [hit] + [k for k in ks if k != base_kind and k not in m]
+        out[x] = ks
+    return out
+
+
 def one_kind(kinds, pri):
     """One need per task (hospitalbench-lab owner pick, Tue Dec 15 2026, "each row has only 1 Needs"): a task keeps only its first kind
     in the profile's priority order, so a paid-model run that also needs the GPU shows as the API kind alone."""
@@ -260,6 +273,8 @@ def main():
         status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"], res)
     else:
         status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"]), {}
+    if res and res.get("compose"):
+        kinds = compose(kinds, res["compose"])
     if res and res.get("priority"):
         kinds = one_kind(kinds, res["priority"])
     id_rx = re.compile(rf"(?<![\w-])({t['task_id']})(?![\w-])")
@@ -357,6 +372,10 @@ def selftest():
     pri = one_kind({"G3": ["gpu", "api"], "N2": ["owner"], "N3": ["cpu"]}, ["owner", "raters", "api", "gpu", "cpu"])
     if pri != {"G3": ["api"], "N2": ["owner"], "N3": ["cpu"]}:
         bad.append(("one kind per task", pri))
+    later = compose({"F1": ["later", "gpu"], "G17": ["later", "api"], "F9": ["later"], "G3": ["gpu", "api"]},
+                    {"later": {"api": "later_api", "gpu": "later_gpu"}})
+    if later != {"F1": ["later_gpu"], "G17": ["later_api"], "F9": ["later"], "G3": ["gpu", "api"]}:
+        bad.append(("later keeps its real need", later))
     lines = ["| A | B | C |", "|---|---|---|", "| **O1** x | y | z |"]
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
     add_column(lines, re.compile(r"^\| \*\*(O\d+)\*\*"), "🧰 Needs")
@@ -381,7 +400,7 @@ def selftest():
         rows = [l for l in open(os.path.join(d, "review.md"), encoding="utf-8").read().split("\n") if l.startswith("| **O1")]
         if rows[0].split("|")[2].strip().startswith(DOT["done"]) or not rows[0].split("|")[3].strip().startswith(DOT["done"]):
             bad.append(("sub-row dots", rows[0]))
-    print(f"selftest: {len(cases) + 6 - len(bad)} of {len(cases) + 6} passed")
+    print(f"selftest: {len(cases) + 7 - len(bad)} of {len(cases) + 7} passed")
     return 1 if bad else 0
 
 

@@ -5,7 +5,7 @@ import re
 
 KEYS = {"review_dirs", "stem_strip", "raw_backup_dir", "todo", "decision_targets", "notes"}
 TODO_KEYS = {"file", "sources", "row_id", "task_id", "cover", "labels", "sections", "skip_marker", "pictures_dir", "resources"}
-RES_KEYS = {"header", "kinds", "sections", "markers", "priority"}
+RES_KEYS = {"header", "kinds", "sections", "markers", "priority", "compose"}
 DEFAULTS = {"review_dirs": ["overleaf/official_review"], "stem_strip": "", "raw_backup_dir": "", "todo": None,
             "decision_targets": [], "notes": ""}
 TODO_DEFAULTS = {"row_id": r"O\d+", "task_id": r"[A-Z]\d+[a-z]?", "cover": {}, "labels": {}, "sections": {}, "skip_marker": "🚫",
