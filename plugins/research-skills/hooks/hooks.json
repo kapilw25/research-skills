@@ -1,5 +1,5 @@
 {
-  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker. sync-official-review: a raw official-review paste (or, with a profile, a review with no cards) is reported to the session once per file version.",
+  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker. sync-official-review: a raw official-review paste (or, with a profile, a review with no cards) is reported to the session once per file version. secret-file-gate: Claude never reads, prints, edits or greps a secrets file (.env and variants, .git-credentials, .netrc); keys reach a command only through hooks/keyrun.py, which never prints a value.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -34,6 +34,18 @@
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/no_deferral_gate.py\" --stop",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/secret_file_gate.py\"",
+            "timeout": 5
           }
         ]
       }
