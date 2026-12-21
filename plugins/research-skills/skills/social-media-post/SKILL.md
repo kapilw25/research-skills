@@ -83,11 +83,21 @@ Boxes are `[x0, y0, x1, y1]` as fractions of the image. Every number in the hook
 |---|---|
 | `make_image_video.py` | facts that break a text rule, a region enlarged over 1.6 times, a command over 4 lines |
 | `check_image_video.py` | wrong length, size or format, sound, under 30 moving frames in the first 5 s, a still stretch over 2.5 s, any text rule, an image posted before; selftest 12/12 |
-| `x_post_gate.py` | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes; reading a page stays allowed; active only with `post_route` chrome; selftest 9/9 |
+| `x_post_gate.py` | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes, or a poster session holds approved.json for that exact file (3 hours); reading a page stays allowed; active only with `post_route` chrome; selftest 13/13 |
+| `approve_record.py` | writing approved.json when the chat holds no owner "Post it" tap for the video that last passed the checks |
 | `common.text_findings` | a link or @handle in the main post, no closing question, over 280 characters, a reply without links or without the end command, a command not starting with git clone or pip install, a number without a source, a banned word, more than one image |
 
 The posting project wires `x_post_gate.py` as a PreToolUse hook with matcher `mcp__claude-in-chrome__.*` (the plugin's own hooks.json
 does it once the plugin is installed).
+
+## Poster on the owner's own computer (owner pick Mon Dec 21 2026: "Claude Code on your Mac")
+
+Claude in Chrome drives Chrome only for a Claude Code session on the same computer (tested Dec 21: the extension was installed on the
+owner's Mac, and the server session saw 0 Chrome tools). So a server session builds, checks and asks, and after the owner's "Post it" runs
+`approve_record.py --transcript <its chat>`, which writes `<date>/approved.json` only from that real tap (refuses otherwise). A poster
+session on the owner's computer (started with `claude --chrome` in a folder whose profile says `"post_route": "chrome"`) copies the
+day's folder, and x_post_gate.py lets its Chrome clicks through only when approved.json names the video, the mp4 beside it has that
+sha256, and the tap is at most 3 hours old (selftest 13/13, a swapped mp4 refused). It posts, then writes `posted.json` back.
 
 ## Owner-only steps (no default)
 

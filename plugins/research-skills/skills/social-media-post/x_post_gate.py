@@ -11,6 +11,7 @@ in a project whose social-media-post profile has "post_route": "chrome".
   --check TOOL --transcript PATH [--root R] [--at ISO]    replay one tool call against a chat file
   --selftest
 """
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,7 @@ READ_ONLY = re.compile(r"tabs_context|read_page|get_page_text|\bfind\b|_find$|re
 OPENINGS = ("Your questions have been answered", "The user answered")
 PAIR = re.compile(r'"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"')
 WINDOW = timedelta(minutes=60)
+FILE_WINDOW = timedelta(hours=3)
 TAIL = 40_000_000
 
 
@@ -59,6 +61,23 @@ def approvals(path):
     return out
 
 
+def file_approval(day_dir, lv, now):
+    """A poster session on the owner's own computer (owner pick Mon Dec 21 2026: 'Claude Code on your Mac', because Claude in Chrome
+    reaches only a Claude Code on the same computer) never sees the button. It may act on approved.json, which approve_record.py writes
+    in the building session only from the owner's real 'Post it' answer in that chat. Valid when the file names this video, the video
+    beside it has that exact sha256, and the tap is at most FILE_WINDOW old. Returns None when valid, else the reason ('' = no file)."""
+    p = os.path.join(day_dir, "approved.json")
+    if not os.path.exists(p): return ""
+    ap = json.load(open(p))
+    if ap.get("sha256") != lv["sha256"]: return f"approved.json names video {ap.get('sha8')}, not {lv['sha8']}."
+    vids = [os.path.join(day_dir, f) for f in os.listdir(day_dir) if f.endswith(".mp4")]
+    if not any(hashlib.sha256(open(v, "rb").read()).hexdigest() == lv["sha256"] for v in vids):
+        return f"no mp4 in {day_dir} has the approved fingerprint {lv['sha8']}."
+    t = ts(ap.get("approved_at"))
+    if not t or t > now or now - t > FILE_WINDOW: return f"the owner's tap on {lv['sha8']} is older than {FILE_WINDOW} (or in the future)."
+    return None
+
+
 def verdict(tool, root, transcript, now):
     if not tool.startswith(CHROME) or READ_ONLY.search(tool[len(CHROME):]): return None
     prof = common.load_profile(root)
@@ -69,7 +88,9 @@ def verdict(tool, root, transcript, now):
     lv = json.load(open(latest))
     ok = [t for t, s in approvals(transcript) if s == lv["sha8"] and t and t <= now and now - t <= WINDOW]
     if ok: return None
-    return (f"REFUSED by x_post_gate: video {lv['sha8']} ({lv['project']}, {lv['date']}) has no owner approval in the last 60 minutes. "
+    why = file_approval(os.path.join(os.path.dirname(latest), lv["date"]), lv, now)
+    if why is None: return None
+    return (f"{why} " if why else "") + (f"REFUSED by x_post_gate: video {lv['sha8']} ({lv['project']}, {lv['date']}) has no owner approval in the last 60 minutes. "
             f"Send it to the owner's phone (PushNotification + SendUserFile) and ask on a button: 'Post video {lv['sha8']} to X now?' "
             f"with the option 'Post it'.")
 
@@ -89,21 +110,38 @@ def selftest():
                 content = x if kind == "text" else [{"type": "tool_result", "content": x}]
                 f.write(json.dumps({"type": "user", "timestamp": t.isoformat(), "message": {"content": content}}) + "\n")
         return p
-    yes = (T(5), "tool", 'The user answered: "Post video 6f13b98a to X now? (phone)"="Post it (Recommended)". You can now continue.')
-    skip = (T(5), "tool", 'Your questions have been answered: "Post video 6f13b98a to X now?"="Skip today". You can now continue.')
     old = (T(5), "tool", 'The user answered: "Post video 1234abcd to X now?"="Post it". You can now continue.')
     click = CHROME + "computer"
+    day = os.path.join(root, "log", "2026-12-21"); os.makedirs(day)
+    open(os.path.join(day, "x_2026-12-21_demo.mp4"), "wb").write(b"approved video bytes")
+    sha = hashlib.sha256(b"approved video bytes").hexdigest()
+    json.dump({"sha8": sha[:8], "sha256": sha, "project": "Demo", "date": "2026-12-21"}, open(os.path.join(root, "log", "latest_video.json"), "w"))
+    def appr(at, s=sha):
+        json.dump({"sha256": s, "sha8": s[:8], "approved_at": at.isoformat()}, open(os.path.join(day, "approved.json"), "w"))
+        return chat()
+    yes = (T(5), "tool", f'The user answered: "Post video {sha[:8]} to X now? (phone)"="Post it (Recommended)". You can now continue.')
+    skip = (T(5), "tool", f'Your questions have been answered: "Post video {sha[:8]} to X now?"="Skip today". You can now continue.')
     cases = [("click with no approval", click, chat(), T(10), False), ("click after Post it", click, chat(yes), T(10), True),
              ("click after Skip", click, chat(skip), T(10), False), ("approval for another video", click, chat(old), T(10), False),
              ("approval 2 h old", click, chat(yes), T(5) + timedelta(hours=2), False), ("page read is allowed", CHROME + "get_page_text", chat(), T(10), True),
-             ("owner typed post it + sha", click, chat((T(5), "text", "ok post it 6f13b98a")), T(10), True),
-             ("owner typed do not post it", click, chat((T(5), "text", "do not post it 6f13b98a yet")), T(10), False),
+             ("owner typed post it + sha", click, chat((T(5), "text", f"ok post it {sha[:8]}")), T(10), True),
+             ("owner typed do not post it", click, chat((T(5), "text", f"do not post it {sha[:8]} yet")), T(10), False),
              ("not a chrome tool", "Bash", chat(), T(10), True)]
     bad = 0
     for name, tool, path, now, want in cases:
         got = verdict(tool, root, path, now) is None
         bad += got != want; print(f"{'ok  ' if got == want else 'FAIL'} {name}: {'pass' if got else 'refused'}")
-    print(f"selftest {len(cases) - bad}/{len(cases)}"); return 1 if bad else 0
+    fcases = [("poster: approved.json for this video", lambda: appr(T(5)), T(30), True),
+              ("poster: approved.json 4 h old", lambda: appr(T(5)), T(5) + timedelta(hours=4), False),
+              ("poster: approved.json for another video", lambda: appr(T(5), "ab" * 32), T(30), False)]
+    for name, mk, now, want in fcases:
+        got = verdict(click, root, mk(), now) is None
+        bad += got != want; print(f"{'ok  ' if got == want else 'FAIL'} {name}: {'pass' if got else 'refused'}")
+    open(os.path.join(day, "x_2026-12-21_demo.mp4"), "wb").write(b"a different video"); appr(T(5))
+    got = verdict(click, root, chat(), T(30)) is None
+    bad += got; print(f"{'FAIL' if got else 'ok  '} poster: the mp4 was swapped after approval: {'pass' if got else 'refused'}")
+    n = len(cases) + len(fcases) + 1
+    print(f"selftest {n - bad}/{n}"); return 1 if bad else 0
 
 
 def main():
