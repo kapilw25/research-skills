@@ -19,7 +19,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
@@ -92,7 +92,8 @@ def selftest():
     good = {"project": "Demo", "date": "2026-12-21", "image": "img.png", "image_source": "fig 1", "hook": "3 of 4 runs fail",
             "hook_box": [0, 0, 0.5, 0.5], "beats": [{"box": [0, 0, 1, 0.5], "caption": "Step 2 breaks"}] * 3, "takeaway": "Chains break",
             "cta": {"command": "git clone https://github.com/a/b", "why": "Replay the runs"},
-            "post": "3 of 4 runs fail at step 2. Why?", "reply": "Code: git clone https://github.com/a/b", "numbers": {"3": "t", "4": "t", "2": "t"}}
+            "post": "3 of 4 runs fail at step 2. Why?", "reply": "Code: git clone https://github.com/a/b", "numbers": {"3": "t", "4": "t", "2": "t"},
+            "last_24h": {"what": "step 2 rerun", "evidence": "abc1234", "time": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}}
     prof = dict(common.DEFAULTS, banned_words=["CVPR"])
     cases = [("good facts", {}, True), ("link in the main post", {"post": "3 of 4 fail at step 2, see https://x.co/a. Why?"}, False),
              ("handle in the main post", {"post": "3 of 4 fail at step 2 @lab. Why?"}, False),
@@ -103,7 +104,9 @@ def selftest():
              ("number with no source", {"post": "3 of 7 runs fail at step 2. Why?"}, False),
              ("two images", {"image": ["img.png", "img2.png"]}, False), ("banned word", {"takeaway": "Our CVPR result"}, False),
              ("two beats only", {"beats": [{"box": [0, 0, 1, 1], "caption": "a"}] * 2}, False),
-             ("post over 280", {"post": "a" * 280 + "?"}, False)]
+             ("post over 280", {"post": "a" * 280 + "?"}, False),
+             ("work 3 days old", {"last_24h": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}}, False),
+             ("no last-24h line", {"last_24h": {}}, False)]
     bad = 0
     for name, change, want in cases:
         f = dict(good, **change); f["_dir"] = tmp

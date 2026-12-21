@@ -6,7 +6,7 @@ Facts: <project repo>/<facts_dir>/<YYYY-MM-DD>/facts.json, written by the projec
 import json
 import os
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 PST = ZoneInfo("America/Los_Angeles")
@@ -14,7 +14,7 @@ KEYS = {"rotation", "start_date", "post_time", "post_route", "posts_log", "banne
 ROT_KEYS = {"project", "session", "repo_dir", "facts_dir", "links"}
 DEFAULTS = {"rotation": [], "start_date": "", "post_time": "13:00", "post_route": "manual", "posts_log": "social-media/x_daily/posts_log.json",
             "banned_words": [], "no_dollar": False, "notes": ""}
-FACT_KEYS = {"project", "date", "image", "image_source", "hook", "hook_box", "beats", "takeaway", "takeaway_box", "cta", "post", "reply", "numbers"}
+FACT_KEYS = {"project", "date", "image", "image_source", "hook", "hook_box", "beats", "takeaway", "takeaway_box", "cta", "post", "reply", "numbers", "last_24h"}
 
 URL = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|org|io|ai|dev|net|edu|co|me|app|xyz|github\.io)\b", re.I)
 HANDLE = re.compile(r"(?<![\w.])@\w{2,}")
@@ -76,6 +76,15 @@ def text_findings(f, prof):
     out += [f"facts: missing {k}" for k in need if k not in f]
     if out:
         return out
+    w = f.get("last_24h") or {}
+    if not w.get("what") or not w.get("evidence") or not w.get("time"):
+        out.append("facts: last_24h needs what changed since yesterday, its evidence (commit or file) and its time (owner Mon Dec 21 2026: 'single image animation, on the work done in last 24 hours')")
+    else:
+        t = datetime.fromisoformat(w["time"].replace("Z", "+00:00"))
+        t = t if t.tzinfo else t.replace(tzinfo=PST)
+        age = datetime.now(timezone.utc) - t
+        if not timedelta(0) <= age <= timedelta(hours=24):
+            out.append(f"facts: last_24h work is {age.total_seconds() / 3600:.0f} h old; the image must show work from the last 24 hours")
     if not isinstance(f["image"], str):
         out.append("facts: image must be ONE image path (owner: one image, one project per video)")
     if not os.path.exists(f["_image"]):

@@ -52,16 +52,19 @@ repo is not a 5-second install, so its title says what it gives ("Try it on your
  "cta": {"title": "Try it on your laptop, no GPU", "command": "pip install ... && hospitalbench leaderboard", "why": "Replay every move of all 137 leaderboard runs"},
  "post": "finding first, at most 280 characters, no link, no @handle, ends with a question?",
  "reply": "the links and the end command (and a lab tag if the project allows one)",
- "numbers": {"127": "figure 1 panel C: 127 of 133 counted"}}
+ "numbers": {"127": "figure 1 panel C: 127 of 133 counted"},
+ "last_24h": {"what": "what changed since yesterday", "evidence": "a commit or file", "time": "2026-12-21T09:40:00-08:00"}}
 ```
 
-Boxes are `[x0, y0, x1, y1]` as fractions of the image. Every number in the hook, captions, takeaway, why line and post needs an entry in
+The image shows work done in the last 24 hours (owner Mon Dec 21 2026: "single image animation, on the work done in last 24 hours"):
+`last_24h` names what changed since yesterday, its evidence and its time, and a time over 24 hours old is refused. Boxes are
+`[x0, y0, x1, y1]` as fractions of the image. Every number in the hook, captions, takeaway, why line and post needs an entry in
 `numbers` with its source; the image must not have been posted before (the log keeps each posted image's fingerprint).
 
 ## The daily run
 
 1. **About 12:30 PM, ping.** The posting session reads the rotation (`common.project_for`) and sends the day's project session one
-   message: "Today is your X video day: read <this SKILL.md>, pick ONE image never posted before, write it and facts.json into
+   message: "Today is your X video day: read <this SKILL.md>, pick ONE image of work done in the LAST 24 HOURS, never posted before, write it and facts.json into
    <facts dir>/<date>/, run make_image_video.py on it until its text checks pass, and reply with the folder." When the day's project is the
    posting project itself, it picks the image itself.
 2. **Build and check.** `python3 -I make_image_video.py <facts.json>` then `python3 -I check_image_video.py <folder> --root <posting
