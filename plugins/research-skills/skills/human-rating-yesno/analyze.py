@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Agreement and yes-rates from an exported human-rating-yesno JSON (format v3 or v4).
+"""Agreement and yes-rates from an exported human-rating-yesno JSON (format v3, v4 or v5).
 
-usage: python3 -I analyze.py <answers.json> [--json out.json] [--groups groups.json]
+usage: python3 -I analyze.py <answers.json> [--round <key>] [--json out.json] [--groups groups.json]
        python3 -I analyze.py --selftest
+
+A v5 export holds every round of a page (one tab each); --round picks the one to analyze (needed when there are several).
+Answers to items of other rounds are counted under dropped.other_round, and a rater with no answer in the round is left out.
 
 Practice answers (practice=true) and answers to ids that are not rated items are dropped first and counted under "dropped".
 Per question: yes-rate per rater, majority-yes rate with a 95% bootstrap interval over items, Fleiss' kappa over all raters
@@ -18,6 +21,28 @@ import sys
 from collections import defaultdict
 
 FORMATS = ("human-rating-yesno/v3", "human-rating-yesno/v4")
+ROUNDS_FORMAT = "human-rating-yesno/v5"
+
+
+def select_round(d, rnd):
+    """A v5 export (every round of the page) as the v4 shape of one round."""
+    rounds = d["rounds"]
+    if rnd is None:
+        if len(rounds) != 1:
+            sys.exit(f"analyze: this export has rounds {list(rounds)}: pick one with --round")
+        rnd = next(iter(rounds))
+    if rnd not in rounds:
+        sys.exit(f"analyze: no round {rnd!r} in this export (rounds {list(rounds)})")
+    spec, other, raters = rounds[rnd], 0, []
+    ids = set(spec["item_ids"])
+    for x in d["raters"]:
+        kept = [a for a in x["answers"] if a["item_id"] in ids or a.get("practice")]
+        other += len(x["answers"]) - len(kept)
+        if any(not a.get("practice") for a in kept):
+            raters.append(dict(x, answers=kept))
+    return {"format": FORMATS[1], "questions": spec["questions"], "question_sets": spec["question_sets"],
+            "item_ids": spec["item_ids"], "item_kinds": spec["item_kinds"], "practice_ids": d.get("practice_ids", []),
+            "raters": raters}, rnd, other
 
 
 def cohen(a, b):
@@ -43,9 +68,17 @@ def boot_ci(vals, it=10000, seed=0):
     return ms[int(0.025 * it)], ms[int(0.975 * it) - 1]
 
 
-def analyze(d, groups):
+def analyze(d, groups, rnd=None):
+    if d.get("format") == ROUNDS_FORMAT:
+        one, rnd, other = select_round(d, rnd)
+        report = analyze(one, groups)
+        report["round"] = rnd
+        report["dropped"]["other_round"] = other
+        return report
+    if rnd is not None:
+        sys.exit(f"analyze: --round needs a {ROUNDS_FORMAT} export (this one is {d.get('format')!r})")
     if d.get("format") not in FORMATS:
-        sys.exit(f"analyze: not a human-rating-yesno export (format {d.get('format')!r}; known {list(FORMATS)})")
+        sys.exit(f"analyze: not a human-rating-yesno export (format {d.get('format')!r}; known {list(FORMATS) + [ROUNDS_FORMAT]})")
     items, kinds = d["item_ids"], d.get("item_kinds", {})
     sets = {"": d["questions"], **d.get("question_sets", {})}
     item_set = set(items)
@@ -123,6 +156,17 @@ def selftest():
           "raters": [{"rater": "rater1", "account": "x", "answers": [{"item_id": "i1", "answers": {"a": "yes"}}, {"item_id": "i2", "answers": {"a": "no"}}]},
                      {"rater": "rater2", "account": "x", "answers": [{"item_id": "i1", "answers": {"a": "yes"}}, {"item_id": "i2", "answers": {"a": "yes"}}]}]}
     r3 = analyze(v3, {})
+    v5 = {"format": ROUNDS_FORMAT, "practice_ids": [],
+          "rounds": {"R1": {"questions": ["a"], "question_sets": {}, "item_ids": ["h1", "h2"], "item_kinds": {}},
+                     "R2": {"questions": ["a", "b"], "question_sets": {}, "item_ids": ["c1", "c2"], "item_kinds": {}}},
+          "raters": [{"rater": "rater1", "account": "x", "answers": [
+              {"item_id": "h1", "round": "R1", "answers": {"a": "yes"}}, {"item_id": "h2", "round": "R1", "answers": {"a": "no"}},
+              {"item_id": "c1", "round": "R2", "answers": {"a": "yes", "b": "no"}}, {"item_id": "c2", "round": "R2", "answers": {"a": "no", "b": "no"}}]},
+                     {"rater": "rater2", "account": "x", "answers": [
+              {"item_id": "h1", "round": "R1", "answers": {"a": "yes"}}, {"item_id": "h2", "round": "R1", "answers": {"a": "yes"}}]},
+                     {"rater": "rater3", "account": "x", "answers": [
+              {"item_id": "c1", "round": "R2", "answers": {"a": "yes", "b": "yes"}}, {"item_id": "c2", "round": "R2", "answers": {"a": "no", "b": "no"}}]}]}
+    r5 = analyze(v5, {}, "R2")
     cases = [
         ("practice dropped", r["dropped"]["practice"] == 2),
         ("unknown id dropped", r["dropped"]["unknown_item"] == 1),
@@ -133,6 +177,9 @@ def selftest():
         ("plays share rater1 2 of 4", r["plays"]["rater1"]["share"] == 0.5 and r["plays"]["rater1"]["total_plays"] == 3),
         ("plays share rater2 0", r["plays"]["rater2"]["share"] == 0.0),
         ("v3 still read", r3["questions"]["a"]["n_common_items"] == 2 and r3["plays"]["rater1"] is None),
+        ("v5 one round: its raters and questions only", r5["round"] == "R2" and r5["raters"] == ["rater1", "rater3"]
+         and set(r5["questions"]) == {"a", "b"} and r5["questions"]["b"]["percent_agreement_all"] == 0.5),
+        ("v5 other rounds' answers counted as dropped", r5["dropped"]["other_round"] == 4),
     ]
     bad = [n for n, ok in cases if not ok]
     print(f"selftest {len(cases) - len(bad)}/{len(cases)}" + (f" FAILED {bad}" if bad else ""))
@@ -144,12 +191,13 @@ def main():
         sys.exit(selftest())
     ap = argparse.ArgumentParser()
     ap.add_argument("answers")
+    ap.add_argument("--round")
     ap.add_argument("--json")
     ap.add_argument("--groups")
     a = ap.parse_args()
     d = json.load(open(a.answers))
     groups = json.load(open(a.groups)) if a.groups else {}
-    report = analyze(d, groups)
+    report = analyze(d, groups, a.round)
     print(json.dumps(report, indent=1))
     if a.json:
         json.dump(report, open(a.json, "w"), indent=1)

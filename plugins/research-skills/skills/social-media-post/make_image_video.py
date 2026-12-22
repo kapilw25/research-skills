@@ -113,7 +113,7 @@ def band(frame, text, top, alpha, size=44):
     lh = int(size * 1.25); bh = lh * len(lines) + 36
     y0 = 0 if top else H - bh
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    d.rectangle((0, y0, W, y0 + bh), fill=(17, 24, 39, int(215 * alpha)))
+    d.rectangle((0, y0, W, y0 + bh), fill=(17, 24, 39, int(255 * alpha)))
     for i, ln in enumerate(lines):
         d.text(((W - f.getlength(ln)) / 2, y0 + 18 + i * lh), ln, font=f, fill=(255, 255, 255, int(255 * alpha)))
     return Image.alpha_composite(frame.convert("RGBA"), ov).convert("RGB")
@@ -122,7 +122,7 @@ def band(frame, text, top, alpha, size=44):
 def spot(frame, q, a):
     """Dim everything outside the region q (frame pixels), so neighbours cut by the frame edge read as background, not as content."""
     if a <= 0: return frame
-    m = Image.new("L", (W, H), int(150 * a)); ImageDraw.Draw(m).rectangle([round(v) for v in q], fill=0)
+    m = Image.new("L", (W, H), int(190 * a)); ImageDraw.Draw(m).rectangle([round(v) for v in q], fill=0)
     return Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), frame, m)
 
 
@@ -147,10 +147,11 @@ def end_card(fx, alpha):
         if len(lines) <= 4 and all(fm.getlength(ln) <= W - 220 for ln in lines): break
     else:
         raise SystemExit("cta: the command needs over 4 lines at 30 px on the end card; shorten it")
-    lh = int(size * 1.3); top = 160; bh = lh * len(lines) + 40
+    lh = int(size * 1.3); top = 160; gap = lh // 2; bh = lh * len(lines) + gap * (len(starts) - 1) + 40
     d.rounded_rectangle((60, top, W - 60, top + bh), 18, fill=(0, 0, 0), outline=ACCENT, width=4)
     for i, ln in enumerate(lines):
-        d.text((90, top + 20 + i * lh), ("$ " if i in starts else "  ") + ln, font=fm, fill=(120, 255, 140))
+        y = top + 20 + i * lh + gap * sum(1 for k in starts if 0 < k <= i)
+        d.text((90, y), ("$ " if i in starts else "  ") + ln, font=fm, fill=(120, 255, 140))
     fw = font(40, bold=False)
     for i, ln in enumerate(wrap(fx["cta"]["why"], fw, W - 160)[:2]):
         d.text(((W - fw.getlength(ln)) / 2, top + bh + 40 + i * 52), ln, font=fw, fill=(255, 255, 255))

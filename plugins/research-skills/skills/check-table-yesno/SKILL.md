@@ -1,6 +1,6 @@
 ---
 name: check-table-yesno
-description: Every table in a paper draft passes one of two formats. A table of numbers carries a bold number in every row or every column, with the caption saying what bold means. A table of words (checks, sanity tests, validations, ablation outcomes, severity tiers) becomes the reviewer-fast Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators; a group row spanning all columns may label a block (a tier). check_table.py refuses a single table that drifts back, and --all scans every table of a draft (\input followed), also for direction arrows, the same row order across tables, numbers in \tiny and tables cited before they appear. Use when the owner says a table is too wordy, asks for yes/no, binary, bold, reviewer-friendly or "5-year-old" tables, when writing any new table, and before a submission build.
+description: Every table in a paper draft passes one of two formats. A table of numbers carries a bold number in every row or every column, with the caption saying what bold means. A table of words (checks, sanity tests, validations, ablation outcomes, severity tiers) becomes the reviewer-fast Check | Answer | Evidence - each row a plain yes/no question, an answer column that holds only Yes or No, and the evidence numbers with their denominators; a group row spanning all columns may label a block (a tier). check_table.py refuses a single table that drifts back, and --all scans every table of a draft (\input followed), also for direction arrows, the same row order across tables, numbers in \tiny and tables cited before they appear. Bold is plain black \textbf, never coloured; check_table.py refuses colour inside a table and any redefinition of \textbf. Use when the owner says a table is too wordy, asks for yes/no, binary, bold, reviewer-friendly or "5-year-old" tables, when writing any new table, and before a submission build.
 ---
 
 # /check-table-yesno: a reviewer reads the Answer column in five seconds
@@ -9,7 +9,7 @@ A reviewer skims a table of checks top to bottom. With a label ("Repeat-trial va
 must read every evidence sentence to know what passed. With a question and a one-word answer they see the whole picture in one
 look, then read the evidence only where they doubt it.
 
-Owner, Fri Dec 4 2026 (HospitalBench RSS draft, Table IV): "this table is too wordy ... make it easy [concise, 1 column with just
+Owner, Fri Dec 4 2026 (a conference draft, its table of checks): "this table is too wordy ... make it easy [concise, 1 column with just
 binary] to understand a 5 year old", then after seeing it: "2nd column 'Answer: yes, no' is really helpful for a paper reviewer
 for a faster review; you can keep the 3rd column as 'Evidence'".
 
@@ -33,7 +33,7 @@ Before and after (real rows):
 
 ## Every table in a draft: numbers get bold, words become yes/no
 
-Owner, Tue Dec 8 2026 (SwiPO Bench2Evidence, 55 minutes before the deadline): "in each table [e.g. table 1, 2, 3], in each row or
+Owner, Tue Dec 8 2026 (a workshop draft, 55 minutes before the deadline): "in each table [e.g. table 1, 2, 3], in each row or
 column, there MUST be at least a SINGLE numerical in BOLD"; "each text-only table [table 4, 5] MUST be understandable to a 5 year
 old, format: /check-table-yesno"; "update the SKILL so that above 2 and other table formatting MUST have been covered".
 
@@ -52,6 +52,12 @@ Four more rules for every table (owner picks, Tue Dec 8 2026 ~3:25 AM PST, all f
 | Readable numbers | every number at the table's own size | a number inside `\tiny` or `\scriptsize` in a cell (the old `{\tiny$\pm$.03}` half-widths): print `$\pm$.03` at full size or move the intervals to a second line |
 | Cited first | the text cites the table (`\ref`) before the float starts | a table never cited, or first cited only after it appears |
 
+| 📏 Rule | ✅ Required | ❌ Refused |
+|---|---|---|
+| Plain bold | bold is `\textbf{...}` (Markdown `**...**`) in the text colour: black bold, the same in the best cells and in a bold Yes | any colour on a cell or on bold (`\textcolor`, `\color`, `\cellcolor`, `\rowcolor`, `\columncolor` inside a table) and any redefinition of `\textbf` (`\renewcommand{\textbf}`, `\let\textbf`); an owner phrase such as "[bold color]" means bold, not a colour: ask with /ask-user-question before adding any colour |
+
+Accidents behind these rules, dated, with cause and fix: [log_accident.md](log_accident.md).
+
 
 How to pick the bold, so it means something:
 
@@ -59,8 +65,8 @@ How to pick the bold, so it means something:
   row is one check across models; per column when each column is one condition across models. Say which in the caption.
 - **A block outside the comparison** (a public model under a dagger, a reference row) may be left out of the rule; the caption says
   so ("bold: largest of our four models per column").
-- **Generated tables bold in the generator**, never by hand, so a rerun keeps the bold on the right cell (SwiPO: make_numbers.py
-  `_bold()` and `_num()` pick the row or column maximum from the same numbers the cells print).
+- **Generated tables bold in the generator**, never by hand, so a rerun keeps the bold on the right cell (for example a
+  `make_numbers.py` whose `_bold()` and `_num()` pick the row or column maximum from the same numbers the cells print).
 - Ties: bold every tied cell.
 
 A word table turned yes/no keeps its structure: a severity table's tiers and decisions become group rows above the questions they
@@ -73,20 +79,6 @@ python3 -I <this skill's folder>/check_table.py --all <draft>/0_main.tex     # e
 Wire it into the draft's build next to the e2e audit. The other table rules stay with their own gates: a 95% interval in every
 metric cell and a declared bold rule (audit-paper-e2e-draft), no cell token joining more than 2 words (tables-joined-words), every
 table cited in the text (audit-paper-e2e-draft).
-
-First run (Tue Dec 8 2026, before the four rules above): SwiPO Bench2Evidence 5 of 5 tables pass after the change (Tables 1 and 2 generated with bold, Table 3
-bold by column, Tables 4 and 5 yes/no); the ACL 2027 draft has 14 problems in 18 tables, to fix before its own submission. With the four rules, the submitted Bench2Evidence PDF shows 6 more (arrows in Tables 1 to 3, tiny half-widths in Tables 2 and 3, Table 4 cited after its float): the ACL and ICML drafts fix these.
-
-## Why the FactorJEPA Continual run missed the bold rule (audit, Tue Dec 8 2026 ~4:34 AM PST)
-
-| ❓ Why | 🔎 Found | 🩹 Fix |
-|---|---|---|
-| 1 Why no bold in the tables? | The session ran this skill from the plugin cache at version 0.9.0, which held only the yes/no rule; the bold, arrow, order, tiny-number and cited-first rules arrived in 0.10.x the same night | Before applying a skill, compare the cache path the Skill tool prints with the repo's `plugin.json` version; on a mismatch run the repo copy (`check_table.py --all`) |
-| 2 Why not caught? | The session checked one table by `--label`, not every table with `--all` | Always run `--all` on every draft (main and supplement) before a push |
-| 3 Why "Yes" not bold? | The format asked for plain Yes/No | Now `\textbf{Yes}` (or `**Yes**`), plain No; `check_table.py` refuses an unbolded Yes and a bolded No (selftest 6 of 6) |
-
-Fixes then made in the Continual upload: S9 (M2) yes/no with bold Yes, S10 and S11 bold best per column with arrows; Table 1
-stayed numeric, because bold plus arrows pushed the 4-page paper to 5 pages minutes before the deadline (fix before camera-ready).
 
 ## Step 1: write each row
 

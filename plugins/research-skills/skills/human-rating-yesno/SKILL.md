@@ -1,6 +1,6 @@
 ---
 name: human-rating-yesno
-description: Build a fast human-rating page where raters answer only yes or no (1 to 3 questions per item) about short video clips or text items (a request and a model reply), publish it as a private Artifact, and analyze the answers (yes-rates with 95% intervals, Fleiss and Cohen kappa, percent agreement, per-group rates, read-aloud use). Clips play at 0.5x by default, one button per rater lets several people rate on one shared laptop, every question stays on screen, each answer is saved at once, and the owner exports all answers as JSON. Only helps the rater picks, never a scorer - selected words read aloud in a Claude voice, a practice round with the owner's answers, the rater's own yellow marks; word colours by any rule are refused because they anchor raters. Use when a paper needs a human check of automatic labels, detections, pairs, video events or model answers, and when the owner says human rating, raters, annotators, label check, inter-rater agreement, kappa, practice round, read aloud or highlight words.
+description: Build a fast human-rating page where raters answer only yes or no (1 to 3 questions per item) about short video clips or text items (a request and a model reply), publish it as a private Artifact, and analyze the answers (yes-rates with 95% intervals, Fleiss and Cohen kappa, percent agreement, per-group rates, read-aloud use). Clips play at 0.5x by default, one button per rater (each in its own colour) lets several people rate on one shared laptop, every question stays on screen, each answer is saved at once, rounds are tabs (a finished round stays visible, read-only) split into levels, coloured First/Back/Next/Last/Next-unanswered buttons move through items, the owner sees a progress bar per rater and round, and exports all answers as JSON. Only helps the rater picks, never a scorer - selected words read aloud in a Claude voice, a practice round with the owner's answers, the rater's own yellow marks; word colours by any rule are refused because they anchor raters. Use when a paper needs a human check of automatic labels, detections, pairs, video events or model answers, and when the owner says human rating, raters, annotators, label check, inter-rater agreement, kappa, practice round, read aloud, highlight words, a new rating round, previous rounds, rater progress or colourful buttons.
 argument-hint: <clips dir | items.json> [kit.json]
 ---
 
@@ -19,9 +19,22 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ with an optional instruction line above the request              │
 │ Questions                    │ 1 to 3 yes/no questions per item, from kit.json; items with a    │
 │                              │ "kind" get that kind's question set, its title shown above it    │
+│ Rounds (tabs)                │ one tab per round: a finished round stays on the page next to    │
+│                              │ the new one, and "locked" makes it read-only (answers shown,     │
+│                              │ Yes/No greyed); the first open round is the one that opens       │
+│ Levels                       │ each round splits into equal levels (kit "levels"); the page     │
+│                              │ pauses at a level's end: review, continue, or next rater         │
+│ Toolbar                      │ First, Back, Next, Last, Next unanswered, Switch rater, each in  │
+│                              │ its own colour with white text, greyed when it cannot move; a    │
+│                              │ position line (round, level, n of N done, pace, time left)       │
+│ Rater colours                │ each rater button has its own colour (blue, purple, orange ...), │
+│                              │ the same in the header and in the owner's bars                   │
+│ Turn timer                   │ optional (kit "turn_minutes"): "Your turn: n of N min", then a   │
+│                              │ hand-over prompt, for one shared laptop                          │
 │ Keys                         │ Y / N answer the next open question; after the last answer the   │
-│                              │ item saves and the next one loads. P plays selected words, ←     │
-│                              │ goes back; clips: R replays, S switches speed; text: H marks     │
+│                              │ item saves and the next one loads (an edited answer saves in     │
+│                              │ place). ← / → one back or forward, P plays selected words;       │
+│                              │ clips: R replays, S switches speed; text: H marks                │
 │ Speed                        │ clips play at 0.5x by default (slow_rate); "Normal speed" for 1x │
 │ Play selection               │ selected words read aloud in a Claude voice, 0.7x to 1.5x        │
 │                              │ (default 1.5x); plays are counted and saved per item             │
@@ -34,9 +47,14 @@ time goes into watching the clip or reading the reply, not into the form.
 │ Layout while rating          │ compact header, the clip or text fills the free width and        │
 │                              │ height, the question column sits beside it, nothing below the    │
 │                              │ fold                                                             │
-│ Storage                      │ claude.ai Artifact db: answers/<account>/items/<rater>_<item>    │
-│ Owner panel                  │ one row per rater (done, practice answers same as the owner's);  │
-│                              │ "Export answers (JSON)" downloads everything                     │
+│ Storage                      │ claude.ai Artifact db: answers/<account>/items/<rater>_<item>;   │
+│                              │ answers saved by older pages (flat keys, no rater field) are     │
+│                              │ read too, so a republished page keeps every earlier answer       │
+│ Owner panel                  │ a green and pink progress bar per rater and round with a white   │
+│                              │ tick at each level's end, plus an "all N" row (items every       │
+│                              │ rater finished); one table row per rater and account (done per   │
+│                              │ round, practice same as the owner's, last save); "Export         │
+│                              │ answers (JSON)" downloads every round in one file                │
 └──────────────────────────────┴──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -143,21 +161,48 @@ Text kit (`--items items.json`; no `legend`, no `slow_rate`). Items with a `kind
 
 A `kind` names a question set, never a group: the page source carries kinds and ids, so a kind like "control" would tell raters
 which items are controls (groups go in groups.json at analysis). Shuffling stays inside each kind, so the questions change only
-where one set ends and the next begins. Every item field other than id, clip, request, reply, instruction and kind is dropped
-before the page is built.
+where one set ends and the next begins. Every item field other than id, clip, request, reply, instruction, kind and round is
+dropped before the page is built.
+
+A second round on the same page (owner, FactorJEPA, Mon Dec 21 2026: "must show previously completed rounds too ... add all of
+these colorful buttons for easier readability for 3 different raters and for me as owner"): never replace a page's items with a
+new set, or the finished round vanishes from the raters' and the owner's view. Add `rounds` instead; every item names its round
+and ids stay unique across rounds, so the stored answers keep matching their items:
+
+```json
+{"rounds": [{"key": "R1", "title": "Round 1 · trial", "note": "done Nov 30", "questions": [<the round's own questions>],
+             "locked": true, "already_published": true},
+            {"key": "H1", "title": "Round 2 · H1", "note": "rate now"}],
+ "levels": 3, "turn_minutes": 40, "legacy_rater": "rater1"}
+```
+
+- `locked`: the round is finished and its numbers may already be in a paper, so nobody can change an answer (shown read-only).
+- `already_published`: its clips are on the page already; items give the served path (`"clip": "clips/h001.mp4"`) and nothing
+  is copied.
+- A round's `questions` replace the main ones for its items (the trial round asked 2 questions, the new one asks 3).
+- `levels`: a round splits into equal parts in page order; with a stratified sample, put each stratum evenly into every third
+  so level 1 alone is a usable sample.
+- `legacy_rater`: an old page saved its first answers without a rater field; name the rater they belong to.
+
+Selftest cases cover each refusal: an item with no round or an unknown one, a round with no items, more levels than items,
+every round locked, an unknown `legacy_rater`, and a published round's clip given as a local file.
 
 ## Step 2: build and publish
 
 ```bash
 python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/build_kit.py --kit kit.json --clips <clips dir> --out <scratch>/kit
 python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/build_kit.py --kit kit.json --items items.json --out <scratch>/kit
-python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/build_kit.py --selftest     # builds and each refusal, 13 cases
+python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/build_kit.py --selftest     # builds and each refusal, 22 cases
 ```
 
 Publish `<scratch>/kit/index.html` with the Artifact tool. Clip kits add `files` = the map in `<scratch>/kit/files.json` (one
-publish carries at most 250 clips; add the rest in later publishes to the same url). Text kits publish index.html alone: the
-items are inside it (keep the page under 16 MiB). Capabilities (load the artifact-capabilities skill first; a page that already
-exists and gains `tts` is declared first, then published):
+publish carries at most 250 clips; add the rest in later publishes to the same url; a published round's clips are not in it).
+Text kits publish index.html alone: the items are inside it (keep the page under 16 MiB). A clip kit shows no Play selection
+and needs no `tts`. Before publishing, open the built page in a headless browser with a stub `window.claude` (db, user) seeded
+with the stored answers' shapes, and check: the closed round shows each rater as done and refuses Y/N, the open round starts at
+each rater's first unanswered item, a save writes v 4 with the round, and the export of the closed round rescores to the
+published numbers. Capabilities (load the artifact-capabilities skill first; a page that already exists and gains `tts` is
+declared first, then published):
 
 ```json
 {"db": {"rules": [{"path": "answers", "read": "admin", "write": "self"},
@@ -174,16 +219,19 @@ practice items, then Y/N keys; P reads selected words aloud if wanted; "Next rat
 ## Step 3: analyze
 
 Read the export from the owner, or read the database directly with the ArtifactData tool (`list` on `answers`, then on
-`answers/<account>/items` with `out_dir`) and assemble the same JSON shape (format `human-rating-yesno/v4`: questions,
-question_sets, item_ids, item_kinds, practice_ids, and per rater the records with plays and practice). Then:
+`answers/<account>/items` with `out_dir`) and assemble the same JSON shape (format `human-rating-yesno/v5`: `rounds` maps each
+round key to its title, locked, questions, question_sets, item_ids, item_kinds and level ends; practice_ids; per rater the
+records with round, plays and practice, older records turned into the same shape). Pages built before rounds exported v4 (one
+round, the same fields at the top level). Analyze one round at a time:
 
 ```bash
-python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/analyze.py answers.json --groups groups.json --json agreement.json
-python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/analyze.py --selftest                         # 9 cases
+python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/analyze.py answers.json --round H1 --groups groups.json --json agreement.json
+python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/human-rating-yesno/analyze.py --selftest                         # 11 cases
 ```
 
-Practice answers (`practice: true`) and answers to ids that are not rated items are dropped before anything is counted; the
-report lists how many under `dropped`. Report per question: majority-yes rate with its 95% interval, Fleiss' kappa (3+ raters),
+Practice answers (`practice: true`), answers to ids that are not rated items and answers to other rounds are dropped before
+anything is counted; the report lists how many under `dropped` (`other_round` for the last), and a rater with no answer in
+the round is left out. Report per question: majority-yes rate with its 95% interval, Fleiss' kappa (3+ raters),
 pairwise Cohen's kappa, percent agreement, and the per-group rates (candidates vs controls); questions of a question set are
 named `<kind>.<key>`. Per rater, `plays` gives the share of rated items with at least one read-aloud play (95% interval) and the
 total plays; say it in the rating protocol. Kappa reading: below 0.2 slight, 0.21-0.40 fair, 0.41-0.60 moderate, 0.61-0.80
@@ -206,5 +254,10 @@ ambiguous, not that the raters are careless: rewrite the hint before collecting 
 │ words to rate faster (SwiPO, Dec 2026)       │ the rater picks instead (section above)           │
 │ Long text replies tire the eyes              │ play selected words at 1.5x                       │
 │ Raters unsure how strictly to read a hint    │ practice round with the owner's answers and why   │
+│ A new round replaced the page's items, so    │ round tabs; the finished round stays, read-only   │
+│ the finished trial round vanished (Dec 2026) │ (locked), and its export rescores to the paper    │
+│ Plain grey buttons, hard to tell apart       │ one colour per toolbar button and per rater       │
+│ Owner could not see who was how far          │ bars per rater and round with level ticks         │
+│ One more question changed the record shape   │ old records (flat keys, no rater) still read      │
 └──────────────────────────────────────────────┴───────────────────────────────────────────────────┘
 ```

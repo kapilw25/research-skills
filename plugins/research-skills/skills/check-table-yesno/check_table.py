@@ -86,10 +86,10 @@ def check(rows, headers, answers, max_words):
     return probs
 
 # a cell that starts with a number or a number macro; also an interval cell ("[0.81, 0.83]") and a wrapper macro whose first
-# argument is a number or number macro (\opencell{\nMot...}{0.15}), both numeric (FactorJEPA Continual, Tue Dec 8 2026)
+# argument is a number or number macro (\opencell{\nMot...}{0.15}), both numeric (Tue Dec 8 2026)
 NUM = re.compile(r"^\s*(?:\\textbf\{|\{\\bf\s*)?\s*(?:\\opencell\{|\\[A-Za-z]+\{(?=\\n[A-Z]|[-+$\d.]))?\s*(?:\\textbf\{)?\s*\[?\s*(?:\$-\$|\$?[-+\u2212]\$?)?\s*(?:\d|\.\d|\\n[A-Z])")
 # bold: \textbf{ (or a macro the draft declares with "% bold-macro: \name") around a number, a number macro, an interval
-# ("[0.81, 0.83]") or a leading-dot number ("+.0031"); FactorJEPA Continual, Tue Dec 8 2026
+# ("[0.81, 0.83]") or a leading-dot number ("+.0031"); Tue Dec 8 2026
 BOLD_BODY = r"\{\s*\[?\s*(?:\$?[-+]|\$-\$)?\s*(?:\d|\.\d|\\n[A-Z])"
 BOLD = re.compile(r"\\textbf" + BOLD_BODY + r"|\\bfseries")
 
@@ -143,6 +143,14 @@ def scan(path):
     extra = re.findall(r"%\s*bold-macro:\s*\\([A-Za-z]+)", text)
     BOLD = re.compile(r"\\(?:" + "|".join(["textbf"] + extra) + r")" + BOLD_BODY + r"|\\bfseries")
     body_text = re.sub(r"\\begin\{(table\*?)\}.*?\\end\{\1\}", lambda m: " " * len(m.group(0)), text, flags=re.S)
+    # rule 5 (owner, Sun Dec 13 2026): bold is plain black \textbf; no colour inside a table, no redefinition of \textbf
+    for m in re.finditer(r"\\begin\{(table\*?)\}(.*?)\\end\{\1\}", text, flags=re.S):
+        c = re.search(r"\\(?:textcolor|color|cellcolor|rowcolor|columncolor)\b", m.group(2))
+        if c:
+            lb = re.search(r"\\label\{([^}]*)\}", m.group(2))
+            probs.append(f"{lb.group(1) if lb else '(no label)'}: colour inside the table ({c.group(0)}); bold is plain \\textbf in the text colour")
+    if re.search(r"\\renewcommand\s*\{?\s*\\textbf\b|\\let\s*\\textbf\b|\\def\s*\\textbf\b", text):
+        probs.append("the draft redefines \\textbf (for example to print it in colour); keep \\textbf plain black bold")
     order = []                                  # (label, first-column labels) of every table, for the same-order rule
     for lab, cap, head, data, off, pos, nodir in found:
         # rule 4: the text cites the table before the float starts
@@ -224,14 +232,18 @@ x & \textbf{0.5}{\tiny$\pm$.03} \\ y & 0.2{\tiny$\pm$.03} \\ \bottomrule\end{tab
 Table~\ref{tab:r1} and Table~\ref{tab:r2}.
 \begin{table}\begin{tabular}{lc}\toprule Model & A \\ \midrule
 y & \textbf{0.4} \\ x & 0.1 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:r2}\end{table}"""
-    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word), ("rules.tex", rules)):
+    colour = ("\\newcommand{\\tb}{\\let\\ob\\textbf\\renewcommand{\\textbf}[1]{\\ob{\\color{green}##1}}}\n"
+              + num_ok.replace("Bold: largest per row.", "Bold: largest per row. \\textcolor{red}{x}"))
+    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word), ("rules.tex", rules), ("colour.tex", colour)):
         open(os.path.join(d, name), "w").write(body)
     cases += [("PASS numeric table with arrows and a bold number in every row, and a yes/no table with a group row, both cited first",
                not scan(os.path.join(d, "ok.tex"))[0]),
               ("FAIL numeric table with a row and a column without bold and no bold note, and a word table",
                len(scan(os.path.join(d, "bad.tex"))[0]) == 3),
               ("FAIL cited after its float, a number in \\tiny, a header without an arrow, shared rows in another order",
-               len(scan(os.path.join(d, "rules.tex"))[0]) == 4)]
+               len(scan(os.path.join(d, "rules.tex"))[0]) == 4),
+              ("FAIL coloured bold: \\textcolor inside a table and a \\textbf redefinition",
+               len(scan(os.path.join(d, "colour.tex"))[0]) == 2)]
     ok = 0
     for n, g in cases: ok += bool(g); print(("ok   " if g else "FAIL ") + n)
     print(f"selftest {ok}/{len(cases)}"); return 0 if ok == len(cases) else 1

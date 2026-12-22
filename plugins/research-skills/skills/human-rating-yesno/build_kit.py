@@ -10,14 +10,26 @@ kit.json (unknown keys are refused):
   required:   kit_id, title, intro, questions, raters, shuffle_seed
   clip kits:  legend ([] for none) and slow_rate (0 < x <= 1) are required; text kits must not carry them
   optional:   question_sets  {"<kind>": {"title": "...", "questions": [...]}}  items with "kind" get that set
-              practice       [{"id": "p1", <clip or text fields>, "kind"?: "<kind>", "key": {"<q>": "yes" | "no"}, "why": "..."}]
-items.json, clips: [{"id": "h001", "clip": "/abs/path/h001.mp4", "kind"?: "<kind>"}, ...]   (or --clips: one item per *.mp4)
-items.json, text:  [{"id": "t001", "request": "...", "reply": "...", "instruction"?: "...", "kind"?: "<kind>"}, ...]
-Other item keys are ignored and never reach the page.
+              practice       [{"id": "p1", <clip or text fields>, "kind"?: "<kind>", "round"?: "<round>",
+                               "key": {"<q>": "yes" | "no"}, "why": "..."}]
+              rounds         [{"key": "R1", "title": "Round 1 · trial", "note"?: "done Nov 30", "questions"?: [...],
+                               "locked"?: true, "already_published"?: true}, ...]
+                             one tab per round, in this order, and every item then needs "round". A round's questions
+                             replace the main ones for its items without a kind. locked: read-only, so a finished round stays
+                             visible and nobody can change it. already_published: its clips are on the page already (the
+                             item's clip is the served path, e.g. "clips/h001.mp4"; nothing is copied or checked).
+              levels         split every round into this many equal parts (default 1); the page pauses at each level's end
+              turn_minutes   show "Your turn: n of N min" and ask for a hand-over after N minutes (one shared laptop)
+              legacy_rater   the rater that answers saved by an old page without a rater field belong to
+items.json, clips: [{"id": "h001", "clip": "/abs/path/h001.mp4", "kind"?: "<kind>", "round"?: "<round>"}, ...]
+                   (or --clips: one item per *.mp4)
+items.json, text:  [{"id": "t001", "request": "...", "reply": "...", "instruction"?: "...", "kind"?: "<kind>", "round"?: "<round>"}]
+Other item keys are ignored and never reach the page. Item ids are unique across all rounds: an answer is stored under
+<rater>_<item id>, so a finished round's answers keep showing when a new round is added to the same page.
 
-Writes <out>/index.html, <out>/clips/<id>.mp4 (clip kits, practice clips included) and <out>/files.json (the `files` map for the
-Artifact publish; {} for text kits). Standard library only. Fails loudly on any missing clip, duplicate id, oversized clip,
-practice item that is also rated, or bad config."""
+Writes <out>/index.html, <out>/clips/<id>.mp4 (clip kits, practice clips included, published rounds skipped) and
+<out>/files.json (the `files` map for the Artifact publish; {} for text kits). Standard library only. Fails loudly on any
+missing clip, duplicate id, oversized clip, practice item that is also rated, item outside a known round, or bad config."""
 import argparse
 import hashlib
 import json
@@ -31,10 +43,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KIT_REQUIRED = {"kit_id", "title", "intro", "questions", "raters", "shuffle_seed"}
 KIT_CLIP_ONLY = {"legend", "slow_rate"}
-KIT_OPTIONAL = {"question_sets", "practice"}
+KIT_OPTIONAL = {"question_sets", "practice", "rounds", "levels", "turn_minutes", "legacy_rater"}
+ROUND_KEYS = {"key", "title", "note", "questions", "locked", "already_published"}
 TEXT_FIELDS = ("instruction", "request", "reply")
 MAX_CLIP_BYTES = 15 * 1024 * 1024   # Artifact limit per binary file
 MAX_FILES_PER_PUBLISH = 250         # one publish sends at most 255 files; the page counts as one
+RECORD_V = 4                        # answers this page saves; older pages saved v 2 (flat keys) and v 3 (nested answers)
+MAIN_ROUND = "main"                 # the one round of a kit without "rounds"
 
 
 def fail(msg):
@@ -65,11 +80,44 @@ def load_kit(p):
         check_questions(s["questions"], f"question_sets[{kind!r}]")
     if not kit["raters"] or len(set(kit["raters"])) != len(kit["raters"]):
         fail("raters must be a non-empty list of unique names")
+    if "rounds" in kit:
+        rs = kit["rounds"]
+        if not isinstance(rs, list) or not rs:
+            fail("rounds must be a non-empty list of {key, title, ...}")
+        for r in rs:
+            if not isinstance(r, dict) or set(r) - ROUND_KEYS or not r.get("key") or not r.get("title"):
+                fail(f"bad round {r}: needs key and title, may add {sorted(ROUND_KEYS - {'key', 'title'})}")
+            if "questions" in r:
+                check_questions(r["questions"], f"rounds[{r['key']!r}]")
+            for b in ("locked", "already_published"):
+                if b in r and not isinstance(r[b], bool):
+                    fail(f"rounds[{r['key']!r}].{b} must be true or false")
+        if len({r["key"] for r in rs}) != len(rs):
+            fail("round keys must be unique")
+        if all(r.get("locked") for r in rs):
+            fail("every round is locked: nobody could rate anything")
+    if "levels" in kit and (isinstance(kit["levels"], bool) or not isinstance(kit["levels"], int) or kit["levels"] < 1):
+        fail("levels must be a whole number of at least 1")
+    if "turn_minutes" in kit and (isinstance(kit["turn_minutes"], bool) or not isinstance(kit["turn_minutes"], (int, float))
+                                  or kit["turn_minutes"] <= 0):
+        fail("turn_minutes must be a positive number of minutes")
+    if "legacy_rater" in kit and kit["legacy_rater"] not in kit["raters"]:
+        fail(f"legacy_rater {kit['legacy_rater']!r} is not one of the raters {kit['raters']}")
     return kit
 
 
-def questions_of(kit, kind):
-    return kit["question_sets"][kind]["questions"] if kind else kit["questions"]
+def round_spec(kit, key):
+    return next((r for r in kit.get("rounds", []) if r["key"] == key), {})
+
+
+def questions_of(kit, kind, rnd=None):
+    if kind:
+        return kit["question_sets"][kind]["questions"]
+    return round_spec(kit, rnd).get("questions") or kit["questions"]
+
+
+def published(kit, it):
+    return bool(round_spec(kit, it.get("round")).get("already_published"))
 
 
 def file_digest(p):
@@ -95,7 +143,7 @@ def check_text(it, where):
         fail(f"{where} {it.get('id')!r}: instruction, when given, must be non-empty text")
 
 
-def load_items(a):
+def load_items(a, kit):
     if a.items:
         items = json.loads(Path(a.items).read_text())
     else:
@@ -107,7 +155,7 @@ def load_items(a):
         fail("items must be a non-empty list")
     ids = [it.get("id") for it in items]
     if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
-        fail("every item needs a unique, non-empty string id")
+        fail("every item needs a unique, non-empty string id (unique across all rounds)")
     if all("clip" in it for it in items):
         mode = "clip"
     elif not any("clip" in it for it in items):
@@ -115,11 +163,37 @@ def load_items(a):
     else:
         fail("items must be all clips (a clip path each) or all text (request and reply each), not a mix")
     for it in items:
-        if mode == "clip":
+        if mode == "clip" and published(kit, it):
+            c = it["clip"]
+            if not isinstance(c, str) or c.startswith("/") or ".." in c or not c.endswith(".mp4"):
+                fail(f"item {it['id']!r} is in an already_published round: its clip must be the served path, e.g. clips/{it['id']}.mp4")
+        elif mode == "clip":
             check_clip(Path(it["clip"]))
         else:
             check_text(it, "item")
     return mode, items
+
+
+def check_rounds(kit, items, practice):
+    """Every item in a known round (none when the kit has no rounds); every round used; levels fit every round."""
+    keys = [r["key"] for r in kit.get("rounds", [])]
+    have = [it.get("round") for it in items]
+    prounds = {p["round"] for p in practice if isinstance(p, dict) and "round" in p}
+    if not keys:
+        if any(h is not None for h in have) or prounds:
+            fail("items or practice carry \"round\" but kit.json has no rounds")
+        return
+    bad = sorted({str(h) for h in have if h not in keys})
+    if bad:
+        fail(f"every item needs a round from {keys}; found {bad}")
+    if prounds - set(keys):
+        fail(f"practice uses unknown rounds {sorted(prounds - set(keys))}")
+    unused = [k for k in keys if k not in have]
+    if unused:
+        fail(f"rounds {unused} have no items")
+    for k in keys:
+        if have.count(k) < kit.get("levels", 1):
+            fail(f"round {k!r} has {have.count(k)} items, fewer than levels={kit['levels']}")
 
 
 def check_kinds(kit, items):
@@ -136,24 +210,24 @@ def load_practice(kit, mode, items):
     if not isinstance(practice, list):
         fail("practice must be a list")
     item_ids, seen = {it["id"] for it in items}, set()
-    item_kinds = {it.get("kind", "") for it in items}
     rated_text = {(it.get("instruction", "").strip(), it["request"].strip()) for it in items} if mode == "text" else set()
     clip_sizes = {}
     if mode == "clip":
         for it in items:
-            clip_sizes.setdefault(Path(it["clip"]).stat().st_size, []).append(it["clip"])
+            if not published(kit, it):
+                clip_sizes.setdefault(Path(it["clip"]).stat().st_size, []).append(it["clip"])
     for p in practice:
         pid = p.get("id") if isinstance(p, dict) else None
         if not isinstance(pid, str) or not pid or pid in item_ids or pid in seen:
             fail(f"practice id {pid!r} must be a non-empty string, unique, and not an item id")
         seen.add(pid)
-        allowed = {"id", "kind", "key", "why"} | ({"clip"} if mode == "clip" else set(TEXT_FIELDS))
+        allowed = {"id", "kind", "round", "key", "why"} | ({"clip"} if mode == "clip" else set(TEXT_FIELDS))
         if set(p) - allowed:
             fail(f"practice {pid!r}: unknown keys {sorted(set(p) - allowed)} for a {mode} kit")
-        kind = p.get("kind", "")
-        if kind not in item_kinds:
-            fail(f"practice {pid!r}: no rated item has kind {kind!r}, so it would never be shown")
-        qs = questions_of(kit, kind)
+        kind, rnd = p.get("kind", ""), p.get("round")
+        if not any(it.get("kind", "") == kind and (rnd is None or it.get("round") == rnd) for it in items):
+            fail(f"practice {pid!r}: no rated item has kind {kind!r}" + (f" in round {rnd!r}" if rnd else "") + ", so it would never be shown")
+        qs = questions_of(kit, kind, rnd)
         key = p.get("key")
         if not isinstance(key, dict) or set(key) != {q["key"] for q in qs} or set(key.values()) - {"yes", "no"}:
             fail(f"practice {pid!r}: key must give \"yes\" or \"no\" for exactly {[q['key'] for q in qs]}")
@@ -174,11 +248,12 @@ def load_practice(kit, mode, items):
     return practice
 
 
-def shuffle_within_kinds(items, seed):
-    """Shuffle inside each kind, kinds kept in order of first appearance, so the questions change only at a block edge."""
+def shuffle_within_blocks(items, seed):
+    """Shuffle inside each (round, kind) block, blocks kept in order of first appearance, so the questions change only at a
+    block edge and a round's items stay together."""
     order, groups = [], {}
     for it in items:
-        k = it.get("kind", "")
+        k = (it.get("round"), it.get("kind", ""))
         if k not in groups:
             order.append(k)
             groups[k] = []
@@ -189,25 +264,29 @@ def shuffle_within_kinds(items, seed):
     return [it for k in order for it in groups[k]]
 
 
-def page_item(it, mode):
+def page_item(kit, it, mode):
     out = {"id": it["id"]}
     if mode == "clip":
-        out["clip"] = f"clips/{it['id']}.mp4"
+        out["clip"] = it["clip"] if published(kit, it) else f"clips/{it['id']}.mp4"
     else:
         out.update({f: it[f] for f in TEXT_FIELDS if f in it})
     if it.get("kind"):
         out["kind"] = it["kind"]
+    if it.get("round"):
+        out["round"] = it["round"]
     return out
 
 
 def practice_notes(kit, items, practice):
-    for kind in sorted({it.get("kind", "") for it in items}):
-        ps = [p for p in practice if p.get("kind", "") == kind]
-        name = f"question set {kind!r}" if kind else "the main questions"
+    for rnd, kind in sorted({(it.get("round") or "", it.get("kind", "")) for it in items}):
+        ps = [p for p in practice if p.get("kind", "") == kind and p.get("round", rnd) == rnd]
+        name = (f"question set {kind!r}" if kind else "the main questions") + (f" of round {rnd!r}" if rnd and rnd != MAIN_ROUND else "")
+        if round_spec(kit, rnd).get("locked"):
+            continue
         if not ps:
             print(f"build_kit: note: no practice items for {name}")
             continue
-        for q in questions_of(kit, kind):
+        for q in questions_of(kit, kind, rnd):
             vals = sorted({p["key"][q["key"]] for p in ps})
             if len(vals) < 2:
                 print(f"build_kit: note: practice for {name} answers {q['key']!r} only {vals[0]!r}; add one with the other answer if you can")
@@ -227,6 +306,12 @@ def selftest():
             "question_sets": {"ax": {"title": "With an instruction", "questions": [{"key": "f", "label": "F?"}]}},
             "practice": [{"id": "p1", "request": "pr", "reply": "x", "key": {"a": "yes"}, "why": "w"},
                          {"id": "q1", "kind": "ax", "instruction": "be brief", "request": "pq", "reply": "x", "key": {"f": "no"}, "why": "w"}]}
+    # two rounds: R1 finished and closed, its clips already on the page; R2 new, with a third question, 2 levels
+    r_items = [{"id": "h1", "clip": "clips/h1.mp4", "round": "R1"}, {"id": "h2", "clip": "clips/h2.mp4", "round": "R1"},
+               {"id": "c1", "clip": str(tmp / "clips" / "c1.mp4"), "round": "R2"}, {"id": "c2", "clip": str(tmp / "clips" / "c2.mp4"), "round": "R2"}]
+    rounds = dict(clip, practice=[], levels=2, turn_minutes=40, legacy_rater="rater1",
+                  rounds=[{"key": "R1", "title": "Round 1", "note": "done", "locked": True, "already_published": True},
+                          {"key": "R2", "title": "Round 2", "questions": q + [{"key": "b", "label": "B?"}]}])
 
     def run(kit, items_=None, edit=None):
         kit = json.loads(json.dumps(kit))
@@ -237,6 +322,8 @@ def selftest():
         if items_ is not None:
             (tmp / "items.json").write_text(json.dumps(items_))
             src = ["--items", str(tmp / "items.json")]
+        if (tmp / "out").exists():
+            shutil.rmtree(tmp / "out")
         r = subprocess.run([sys.executable, "-I", __file__, "--kit", str(tmp / "kit.json"), *src, "--out", str(tmp / "out")],
                            capture_output=True, text=True)
         return "built" if r.returncode == 0 else "refused" if r.stderr.startswith("build_kit:") else "crashed"
@@ -245,7 +332,15 @@ def selftest():
         html = (tmp / "out" / "index.html").read_text()
         return json.loads(html.split('id="cfg">', 1)[1].split("</script>", 1)[0])
 
-    cases = [("clip kit with practice builds", run(clip) == "built" and len(built_cfg()["practice"]) == 1),
+    def rounds_ok():
+        c = built_cfg()
+        files = json.loads((tmp / "out" / "files.json").read_text())
+        return ([r["key"] for r in c["rounds"]] == ["R1", "R2"] and c["rounds"][0]["locked"] and c["levels"] == 2
+                and [it["clip"] for it in c["items"][:2]] == ["clips/h1.mp4", "clips/h2.mp4"] and sorted(files) == ["clips/c1.mp4", "clips/c2.mp4"]
+                and [it["round"] for it in c["items"]] == ["R1", "R1", "R2", "R2"] and c["record_v"] == RECORD_V)
+
+    cases = [("clip kit with practice builds", run(clip) == "built" and len(built_cfg()["practice"]) == 1
+              and [r["key"] for r in built_cfg()["rounds"]] == [MAIN_ROUND] and built_cfg()["levels"] == 1),
              ("text kit with a question set builds", run(text, items) == "built" and built_cfg()["items"][1]["kind"] == "ax"),
              ("practice id equal to an item id", run(clip, edit=lambda k: k["practice"][0].update(id="c1")) == "refused"),
              ("practice clip that is rated", run(clip, edit=lambda k: k["practice"][0].update(clip=str(tmp / "clips" / "c2.mp4"))) == "refused"),
@@ -257,7 +352,16 @@ def selftest():
              ("practice request that is rated", run(text, items, lambda k: k["practice"][0].update(request="r1")) == "refused"),
              ("question set no item uses", run(text, items, lambda k: k["question_sets"].update(zz=k["question_sets"]["ax"])) == "refused"),
              ("item kind with no question set", run(text, items + [{"id": "t3", "kind": "other", "request": "r", "reply": "x"}]) == "refused"),
-             ("clip and text items mixed", run(text, items + [{"id": "c9", "clip": str(tmp / "clips" / "c1.mp4")}]) == "refused")]
+             ("clip and text items mixed", run(text, items + [{"id": "c9", "clip": str(tmp / "clips" / "c1.mp4")}]) == "refused"),
+             ("two rounds, closed published round 1, levels", run(rounds, r_items) == "built" and rounds_ok()),
+             ("item with no round in a rounds kit", run(rounds, r_items + [{"id": "c3", "clip": str(tmp / "clips" / "c1.mp4")}]) == "refused"),
+             ("item in an unknown round", run(rounds, r_items[:3] + [dict(r_items[3], round="R9")]) == "refused"),
+             ("round with no items", run(rounds, r_items, lambda k: k["rounds"].append({"key": "R3", "title": "R3"})) == "refused"),
+             ("more levels than items in a round", run(rounds, r_items, lambda k: k.update(levels=3)) == "refused"),
+             ("every round locked", run(rounds, r_items, lambda k: k["rounds"][1].update(locked=True)) == "refused"),
+             ("legacy_rater not a rater", run(rounds, r_items, lambda k: k.update(legacy_rater="rater9")) == "refused"),
+             ("published clip given as a local file path", run(rounds, [dict(r_items[0], clip=str(tmp / "clips" / "c1.mp4"))] + r_items[1:]) == "refused"),
+             ("round on items of a kit without rounds", run(clip, [dict(it, round="R2") for it in r_items[2:]]) == "refused")]
     bad = [n for n, ok in cases if not ok]
     print(f"selftest {len(cases) - len(bad)}/{len(cases)}" + (f" FAILED {bad}" if bad else ""))
     shutil.rmtree(tmp)
@@ -275,7 +379,7 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     kit = load_kit(a.kit)
-    mode, items = load_items(a)
+    mode, items = load_items(a, kit)
     if mode == "clip":
         if not KIT_CLIP_ONLY <= set(kit):
             fail(f"clip kits need {sorted(KIT_CLIP_ONLY)} in kit.json")
@@ -283,15 +387,23 @@ def main():
             fail("slow_rate must be in (0, 1]")
     elif KIT_CLIP_ONLY & set(kit):
         fail(f"text kits have no clips: drop {sorted(KIT_CLIP_ONLY & set(kit))} from kit.json")
+    check_rounds(kit, items, kit.get("practice", []))
     check_kinds(kit, items)
     practice = load_practice(kit, mode, items)
     if kit["shuffle_seed"] is not None:
-        items = shuffle_within_kinds(items, kit["shuffle_seed"])
+        items = shuffle_within_blocks(items, kit["shuffle_seed"])
+    if "rounds" in kit:   # tabs follow the kit's round order
+        rank = {r["key"]: i for i, r in enumerate(kit["rounds"])}
+        items = sorted(items, key=lambda it: rank[it["round"]])
+        rounds = [{k: r[k] for k in ("key", "title", "note", "questions", "locked") if k in r} for r in kit["rounds"]]
+    else:
+        items = [dict(it, round=MAIN_ROUND) for it in items]
+        rounds = [{"key": MAIN_ROUND, "title": kit["title"]}]
     out = Path(a.out)
     files = {}
     if mode == "clip":
         (out / "clips").mkdir(parents=True, exist_ok=True)
-        for it in items + practice:
+        for it in [it for it in items if not published(kit, it)] + practice:
             dst = out / "clips" / f"{it['id']}.mp4"
             shutil.copyfile(it["clip"], dst)
             files[f"clips/{it['id']}.mp4"] = str(dst.resolve())
@@ -300,8 +412,10 @@ def main():
     cfg = {"kit_id": kit["kit_id"], "title": kit["title"], "intro": kit["intro"], "mode": mode, "questions": kit["questions"],
            "question_sets": kit.get("question_sets", {}), "legend": kit.get("legend", []), "raters": kit["raters"],
            "slow_rate": float(kit["slow_rate"]) if mode == "clip" else None,
-           "items": [page_item(it, mode) for it in items],
-           "practice": [dict(page_item(p, mode), key=p["key"], why=p["why"]) for p in practice]}
+           "rounds": rounds, "levels": kit.get("levels", 1), "turn_minutes": kit.get("turn_minutes"),
+           "legacy_rater": kit.get("legacy_rater"), "record_v": RECORD_V,
+           "items": [page_item(kit, it, mode) for it in items],
+           "practice": [dict(page_item(kit, p, mode), key=p["key"], why=p["why"]) for p in practice]}
     blob = json.dumps(cfg, ensure_ascii=False).replace("<", "\\u003c")
     # title first: item text may contain "__TITLE__", the escaped title never contains "__CONFIG__"
     html = (HERE / "template.html").read_text().replace("__TITLE__", kit["title"].replace("&", "&amp;").replace("<", "&lt;"))
@@ -309,8 +423,9 @@ def main():
     (out / "index.html").write_text(html)
     (out / "files.json").write_text(json.dumps(files, indent=1))
     n_sets = len({it.get("kind", "") for it in items})
-    print(f"built {out/'index.html'}: {len(items)} {mode} items, {n_sets} question set(s), {len(practice)} practice item{'' if len(practice) == 1 else 's'}, "
-          f"raters {kit['raters']}")
+    by_round = ", ".join(f"{r['key']} {sum(it['round'] == r['key'] for it in items)}" + (" (closed)" if r.get("locked") else "") for r in rounds)
+    print(f"built {out/'index.html'}: {len(items)} {mode} items in rounds [{by_round}], {kit.get('levels', 1)} level(s) each, "
+          f"{n_sets} question set(s), {len(practice)} practice item{'' if len(practice) == 1 else 's'}, raters {kit['raters']}")
     practice_notes(kit, items, practice)
     if mode == "text":
         print("publish index.html alone (text kits have no files)")
