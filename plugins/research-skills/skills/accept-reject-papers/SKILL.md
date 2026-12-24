@@ -140,11 +140,14 @@ python3 -I <this skill's folder>/get_reviews.py <list> --dry-run     # no login:
   - An account with a second login step needs the authenticator app method and its setup secret in `OPENREVIEW_TOTP_SECRET`
     ([docs](https://docs.openreview.net/getting-started/using-the-api/using-multi-factor-authentication-in-unattended-scripts)).
   - One request at a time; a busy answer is waited out; a human check, a wrong id, a page without reviews or a lost word stops the run.
-  - Tested on a pretend server only (Thu Dec 24 2026); the first run on the real site waits for a login. Try one paper first: `--only ID`.
+  - First run (SwiPO, Thu Dec 24 2026): 15 papers fetched, none refused. Two papers the owner had pasted by hand were fetched again and compared: no
+    review text was missing; the API gives a rating as its number, the web page adds the label ("5: Accept: ...").
+    Try one paper first: `--only ID`.
+  - Only what everyone may read is saved: a reply or field open to this account alone is left out, because the files may go to a public repo.
   - A saved page is never fetched or changed again. When the list names `groups`, each stage gets its own folder (owner pick, same day).
 - **Without a login:** the owner opens the links in `accept_reject.md`, the ⭐ papers first, and either saves the page and the PDF into the
   folder, or pastes the page into the chat (select all, copy).
-- **Before pushing to a public repo, ask the owner:** reviews are CC BY 4.0, but each PDF has its own licence (on its OpenReview page).
+- **Before pushing to a public repo, ask the owner:** reviews are CC BY 4.0, but each PDF has its own licence (printed by the script and written in the .md).
 
 A page pasted into the chat is saved in the same folder as `<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
 CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
@@ -165,7 +168,7 @@ weakness that accepted papers share is not why the others failed. Report the tab
   decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
 - Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
   from that site until someone opens its OpenReview page.
-- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases, and 14 in `get_reviews.py`
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases, and 15 in `get_reviews.py`
   against a pretend server. The first run downloads about
   200 MB of lists.
 

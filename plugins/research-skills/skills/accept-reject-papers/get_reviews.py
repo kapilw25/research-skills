@@ -6,7 +6,7 @@
 Writes <Venue>_<Year>_<title>.pdf and .md per paper beside the list, in accept/ or reject/, inside one folder per stage when the list
 names groups (1_diagnostic_evaluation/accept/). A file that exists is never changed.
 The login is the only thing sent; every other request reads (GET), one at a time. The login, its answer and the account's name are
-never printed or saved. OpenReview has no read-only key: the same password can also edit submissions, so keep it in the key file only.
+never printed or saved. A reply or field that only this account may read (its own reviews, say) is left out. OpenReview has no read-only key: the same password can also edit submissions, so keep it in the key file only.
 Accounts with multi-factor login need the authenticator app method and its setup secret in OPENREVIEW_TOTP_SECRET (add it to keyrun).
 """
 import argparse
@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api2.openreview.net"
-SKIP = {"venue", "venueid", "pdf", "_bibtex", "paperhash", "supplementary_material"}
+SKIP = {"venue", "venueid", "pdf", "_bibtex", "paperhash", "supplementary_material", "authorids"}
 
 
 def totp(secret, now=None):
@@ -94,8 +94,13 @@ def who(n):
     return ", ".join(s.split("/")[-1].replace("_", " ") for s in n.get("signatures", []))
 
 
+def public(x):
+    return "everyone" in x.get("readers", [])
+
+
 def fields(n):
-    return [(k.replace("_", " "), val(v)) for k, v in n.get("content", {}).items() if k not in SKIP and val(v).strip()]
+    return [(k.replace("_", " "), val(v)) for k, v in n.get("content", {}).items() if k not in SKIP and val(v).strip()
+            and not (isinstance(v, dict) and v.get("readers") and not public(v))]
 
 
 def markdown(forum, notes):
@@ -103,7 +108,7 @@ def markdown(forum, notes):
     root = next(n for n in notes if n["id"] == forum)
     c = root["content"]
     out = [f"# {val(c['title'])}", "", f"- Page: https://openreview.net/forum?id={forum}", f"- Venue: {val(c.get('venue', ''))}",
-           "- Reviews: CC BY 4.0, OpenReview", ""]
+           f"- Paper licence: {root.get('license') or 'not stated'}", "- Reviews: CC BY 4.0, OpenReview", ""]
     for k, v in fields(root):
         if k != "title":
             out += [f"**{k}:** {v}", ""]
@@ -167,7 +172,8 @@ def run(list_file, api, only=None, dry=False):
         print(f"[{i}/{len(todo)}] {side} {p['id']} {p['title'][:60]}: " + (f"saved as {have.relative_to(folder)}" if have else "to fetch"), flush=True)
         if have or dry:
             continue
-        notes = json.loads(api.call("/notes", {"forum": p["id"], "limit": 1000}))["notes"]
+        got = json.loads(api.call("/notes", {"forum": p["id"], "limit": 1000}))["notes"]
+        notes = [x for x in got if public(x)]
         root = next((x for x in notes if x["id"] == p["id"]), None)
         if not root or norm(val(root["content"]["title"])) != norm(p["title"]):
             sys.exit(f"get_reviews: {p['id']} is not the paper named in the list")
@@ -186,7 +192,8 @@ def run(list_file, api, only=None, dry=False):
             if not f.exists():
                 f.write_bytes(data)
         n += 1
-        print(f"    {sum(kind(x) == 'Official Review' for x in notes)} reviews, {len(notes) - 1} replies, {len(pdf) // 1024} KB PDF", flush=True)
+        print(f"    {sum(kind(x) == 'Official Review' for x in notes)} reviews, {len(notes) - 1} replies, {len(pdf) // 1024} KB PDF, "
+              f"paper licence {root.get('license') or 'not stated'}" + (f", {len(got) - len(notes)} not public, left out" if len(got) > len(notes) else ""), flush=True)
     print(f"{n} papers fetched, {sum(bool(saved(folder, s, p['title'])) for s, p in todo)} of {len(todo)} saved")
 
 
@@ -200,6 +207,12 @@ def selftest():
            "content": {"comment": {"value": "Thank you."}}}
     dec = {"id": "D1", "replyto": "F1", "cdate": 3000, "invitations": ["V/Submission1/-/Decision"], "signatures": ["V/Program_Chairs"],
            "content": {"decision": {"value": "Reject"}}}
+
+    sec = {"id": "S1", "replyto": "F1", "invitations": ["V/Submission1/-/Official_Comment"], "signatures": ["V"], "readers": ["~Me1"],
+           "content": {"comment": {"value": "For one account only."}}}
+    for x in (paper, rev, reb, dec):
+        x["readers"] = ["everyone"]
+    rev["content"]["note"] = {"value": "A hidden field.", "readers": ["V/Chairs"]}
 
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -228,7 +241,7 @@ def selftest():
             if busy:
                 busy.pop()
                 return self.send(429, {}, Retry_After="0")
-            self.send(200, b"%PDF-1.5 toy" if self.path.startswith("/pdf") else {"notes": [paper, reb, dec, rev]})
+            self.send(200, b"%PDF-1.5 toy" if self.path.startswith("/pdf") else {"notes": [paper, reb, dec, rev, sec]})
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}"
@@ -261,6 +274,7 @@ def selftest():
         ok.append(("a review is kept word for word", "Line one.\n\n- *kept* as is" in text and "**rating:** 2" in text))
         ok.append(("decision first, rebuttal under its review", text.index("## Decision") < text.index("## Official Review") < text.index("### Rebuttal")))
         ok.append(("a lost field is noticed", lost(text.replace("Thank you.", ""), [paper, rev, reb, dec]) == ["Rebuttal: comment"]))
+        ok.append(("a reply or field that is not public is left out", "one account only" not in text and "hidden field" not in text))
         md.write_text("A Toy: Paper, the owner's own copy")
         k = len(seen)
         run(lst, a)
