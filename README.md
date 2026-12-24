@@ -40,6 +40,15 @@ are not drafts. Only a submitted draft is exempt: a `FROZEN` file in its folder 
 `python3 -I plugins/research-skills/hooks/poster_image_gate.py <draft>/0_main.pdf`; `--selftest` runs 26 cases. It cannot see
 whether the image is a good hook: that stays a person's call.
 
+Hardcoded hook, no skill and no agent: [other_submission_gate.py](plugins/research-skills/hooks/other_submission_gate.py) keeps
+every paper draft silent about other submissions of the same work (owner, Wed Dec 23 2026: "NEVER, i repeat NEVER, mention any
+other submissions"): no concurrent-review footnote, no "an earlier version appeared at", no non-archival version, no venue that
+also has it. It reads the body of the PDF (text before References) and uses the poster gate's draft rules and its three stops:
+commit and push refused, the session told after a build, a turn that built such a draft cannot end. A venue's own kit footer
+(NeurIPS "Submitted to ...", ICML "Under review by ...") is not a mention. Check by hand:
+`python3 -I plugins/research-skills/hooks/other_submission_gate.py <draft>/0_main.pdf`; `--selftest` runs 16 cases. Run on the
+193 tracked drafts of four local repos: 3 old FactorJEPA preview builds carry the old footnote, no false alarm.
+
 Hardcoded hook, no skill and no agent: [no_deferral_gate.py](plugins/research-skills/hooks/no_deferral_gate.py) runs at every
 stop. A line of the final reply that parks work ("needs code", "not built yet", "I build X next", "after the queue finishes",
 "for after the deadline", "deferred") is refused once, unless the same line names an owner-only blocker (the owner's go,

@@ -1,5 +1,5 @@
 {
-  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker. sync-official-review: a raw official-review paste (or, with a profile, a review with no cards) is reported to the session once per file version. secret-file-gate: Claude never reads, prints, edits or greps a secrets file (.env and variants, .git-credentials, .netrc); keys reach a command only through hooks/keyrun.py, which never prints a value. social-media-post: Claude in Chrome may not click, type, upload or open a page until the owner tapped 'Post it' on the button naming that day's video (projects whose social-media-post profile says post_route chrome). poster-image-gate: git commit and git push are refused, and a turn that built a draft cannot end, while a paper draft does not have Figure 1 (the poster image, the hook) on page 1; only a submitted draft (a committed FROZEN file) is exempt.",
+  "description": "quiet-mode: the owner's per-project switch (\"quiet mode on\" / \"quiet mode off\"); while on, replies are one line. ai-signature-gate: a copy-paste block in a reply with ';', '--', dashes, curly quotes or stock LLM words is refused. no-deferral-gate: a final reply that parks work it could start now (needs code, I build X next, later) is refused unless the turn started that work or the line names an owner-only blocker. sync-official-review: a raw official-review paste (or, with a profile, a review with no cards) is reported to the session once per file version. secret-file-gate: Claude never reads, prints, edits or greps a secrets file (.env and variants, .git-credentials, .netrc); keys reach a command only through hooks/keyrun.py, which never prints a value. social-media-post: Claude in Chrome may not click, type, upload or open a page until the owner tapped 'Post it' on the button naming that day's video (projects whose social-media-post profile says post_route chrome). poster-image-gate: git commit and git push are refused, and a turn that built a draft cannot end, while a paper draft does not have Figure 1 (the poster image, the hook) on page 1; only a submitted draft (a committed FROZEN file) is exempt. other-submission-gate: a paper draft never mentions another submission of the work (no concurrent-review footnote, no earlier or non-archival version, no venue that also has it); git commit and git push are refused and a turn that built such a draft cannot end; only a submitted draft (a committed FROZEN file) is exempt.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -39,6 +39,11 @@
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/poster_image_gate.py\" --stop",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/other_submission_gate.py\" --stop",
+            "timeout": 60
           }
         ]
       }
@@ -71,6 +76,11 @@
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/poster_image_gate.py\" --pre",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/other_submission_gate.py\" --pre",
+            "timeout": 60
           }
         ]
       }
@@ -82,6 +92,11 @@
           {
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/poster_image_gate.py\" --post",
+            "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/other_submission_gate.py\" --post",
             "timeout": 60
           }
         ]
