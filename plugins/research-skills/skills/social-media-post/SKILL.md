@@ -38,8 +38,8 @@ the end one line says what to type to try it. The owner looks at it on the phone
 | 🎬 Part | ⏱️ Time | 🧩 What it shows |
 |---|---|---|
 | 🎥 The shot | all of it | the project's own output, full frame, moving from the first frame to the last: no zoom, no cut, no card |
-| 🔴 Hook | 0-4.5 s | one line of at most 70 characters on a band at the top; the shot runs under it |
-| 🏷️ Label | all along | one small line at the bottom: who or what made this, simulator or real, the speed, "pauses removed" |
+| 🔴 Hook | 0-4.5 s | at most 70 characters on a band at the top, naming what the eye sees; the shot runs under it |
+| 🏷️ Label | all along | two lines at the bottom: what is being done; then who does it, simulator or real, the speed, "pauses removed" |
 | ⚫ Command | last 6 s | why to run it, then the one command, on a band at the top; the shot keeps running under it |
 
 1280x720, 30 fps, 15 to 59 s, no sound, under 9.5 MB (Claude in Chrome uploads at most 10 MB). No numbers fly by: a number belongs in the
@@ -70,8 +70,8 @@ cuts, and at least the lowest single-shot reference (76%). `reference_videos.jso
 ```json
 {"project": "HospitalBench", "date": "2026-12-24",
  "film": {"src": "src_sol_t1_s1.mp4", "source": "the original film of one run, head camera", "crop": [0, 40, 640, 360], "drop_still": true,
-          "speed": 3, "start": 5.05, "end": 30.3, "label": "GPT-6.1 Sol picks every move · simulator · 6x speed, pauses removed"},
- "hook": "An AI model finishes a surgical instrument count",
+          "speed": 3, "start": 5.05, "end": 30.3, "label": "Task: forceps to the mat, ...\nGPT-6.1 Sol picks every move · simulator · 6x speed, pauses removed"},
+ "hook": "An AI model lays out surgical tools, picking every move",
  "cta": {"command": "pip install ... && hospitalbench replay sol T1 1", "why": "Replay this exact run, move by move, on your laptop"},
  "post": "finding first, at most 280 characters, no link, no @handle, ends with a question?",
  "reply": "the links and the end command (and a lab tag if the project allows one)",
@@ -93,9 +93,10 @@ older. Every number in the hook, label, why line and post needs an entry in `num
    the film itself.
 2. **Build and check.** `python3 -I make_single_shot.py <facts.json>` then `python3 -I check_video.py <folder> --root <posting
    project>`; a REFUSED list is fixed in the facts or with another film, never by loosening a check. Open `sheet.png` (12 frames) and
-   `compare.png` (ours above the 6) and look: words over the action, cut text or a dull stretch is a rebuild. Then a fresh no-context reader (the human-reader
-   agent, given only sheet.png) must pass it before the owner sees it: the first HospitalBench build passed every script check and
-   still failed 7 of 10 reader rows (cut text, an unexplained label, two different totals, a caption repeating the figure).
+   `compare.png` (ours above the 6) and look: words over the action, cut text or a dull stretch is a rebuild. Then a fresh no-context
+   reader (the human-reader agent, given only frames of the video) must pass it before the owner sees it. The first single shot passed
+   every script check and still failed 3 of 9 reader rows: its hook said "finishes a count" while the eye saw tools laid on a mat, and
+   after the hook left, no words said what the task was.
 3. **Buzz the owner.** PushNotification ("Today's X video (<project>) is ready: tap Post it or Skip"), SendUserFile of the video and the
    post and reply text, then AskUserQuestion: "Post video <sha8> to X now?" with "Post it", "Skip today" and "Change it". No answer means
    no post that day.

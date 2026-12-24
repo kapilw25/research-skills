@@ -6,7 +6,7 @@ should be just animation of just single shot / currently it seems to be just zoo
 
 The shot fills the frame from the first frame to the last. Nothing zooms, nothing cuts, no card replaces it. Words lie over the running shot:
   0 to 4.5 s   the hook, on a band at the top
-  all along    one small label at the bottom left: what the film is, and that it is sped up or simulated
+  all along    a label of one or two lines at the bottom left: what is being done, who does it, and that it is sped up or simulated
   last 6 s     the one command and why to run it, on a band at the top; the shot keeps running under it
 
 facts.film: {"src": the film, "source": where it comes from, "crop": [x, y, w, h] in its pixels, "drop_still": true (repeated frames are
@@ -63,10 +63,14 @@ def hook_layer(text):
 
 
 def label_layer(text):
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    f = next((font(k) for k in range(32, 25, -1) if font(k).getlength(text) <= W - 72), None)
-    if not f: raise SystemExit("film.label: wider than the frame at 26 px; shorten it")
-    d.rounded_rectangle((18, H - 66, 18 + f.getlength(text) + 32, H - 14), 10, fill=INK); d.text((34, H - 40), text, font=f, fill="white", anchor="lm")
+    """One or two lines (split at a newline), each as large as fits: what is being done, then who does it and how the film was treated."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); lines = text.split("\n")
+    if len(lines) > 2: raise SystemExit("film.label: at most 2 lines")
+    fs = [next((font(k) for k in range(34, 27, -1) if font(k).getlength(ln) <= W - 72), None) for ln in lines]
+    if None in fs: raise SystemExit("film.label: a line is wider than the frame at 28 px; shorten it")
+    h = 46 * len(lines) + 10; w = max(f.getlength(ln) for f, ln in zip(fs, lines)) + 32
+    d.rounded_rectangle((18, H - 14 - h, 18 + w, H - 14), 10, fill=INK)
+    for i, (f, ln) in enumerate(zip(fs, lines)): d.text((34, H - 14 - h + 28 + 46 * i), ln, font=f, fill="white", anchor="lm")
     return im
 
 
