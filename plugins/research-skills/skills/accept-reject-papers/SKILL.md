@@ -16,7 +16,7 @@ overleaf/official_review/                      our own reviews (sync-official-re
 overleaf/official_review/other_papers/         other people's papers, one set for ALL open submissions of the project
     accept_reject.json                         the picks (Step 2)
     accept_reject.md                           the readable list (written by Step 3)
-    reviews/<OpenReview id>.md                 pasted reviews (Step 4)
+    accept/  reject/                           the pages the owner saved: the paper's PDF and the pasted reviews as .md (Step 4)
 ```
 
 Never inside one venue's draft folder: the same picks serve every open draft. A repo with papers in sub-folders uses
@@ -93,11 +93,31 @@ Write `overleaf/official_review/other_papers/accept_reject.json` (`paper` names 
  "reject": [{"source": "neurips-ed-2026", "id": "V6hRUbmMdC", "title": "...", "why": "..."}]}
 ```
 
+### Sort the picks by the stages of our own paper, not by "method" or "benchmark"
+
+Owner pick, Thu Dec 24 2026, for SwiPO: groups are the stages of the draft (diagnostic evaluation, mathematical characterization, benchmark,
+controlled training interventions). Name them in `groups`, in the paper's order, and give every pick one `group`:
+
+```json
+{"paper": "...", "groups": ["Diagnostic evaluation", "Mathematical characterization"],
+ "accept": [{"source": "...", "id": "...", "title": "...", "why": "...", "group": "Diagnostic evaluation", "open_first": true}], "reject": []}
+```
+
+- **Why not method against benchmark:** of SwiPO's first 16 picks, 9 were audits or analyses and fit neither, 4 were both, and none was only a
+  method. That split also hid that no pick covered the paper's math. A project whose paper is a plain method or a plain benchmark can still name those two groups.
+- **What stays true of the split:** reviewers are told to read the same criteria differently per type
+  ([NeurIPS 2026](https://neurips.cc/Conferences/2026/ReviewerGuidelines)), so compare a lesson only with picks of the same group.
+- **Fill every empty side.** Rank again with facets for that stage alone, then pick. The check prints "None yet: a gap to fill" where a side is empty.
+- **`open_first`:** mark one rejected paper per group, the closest, so the owner's first pages teach something about every stage.
+
 ## Step 3: check
 
 ```bash
 python3 -I $S check overleaf/official_review/other_papers/accept_reject.json     # exit 1 on any wrong pick; writes accept_reject.md
 ```
+
+The list says per paper if its page is ✅ saved (its title is in a file of `accept/`, `reject/` or `reviews/`), ⭐ to open first, or ⬜ still to
+open. Run the check again after new pages arrive.
 
 Commit both files. When a new draft opens with a different question, rank again against it and add only what the list lacks.
 
@@ -107,11 +127,11 @@ OpenReview asks scripts to log in ("Log in even if your script only reads public
 [docs](https://docs.openreview.net/getting-started/using-the-api/installing-and-instantiating-the-python-client)) and shows a human check
 otherwise. Never work around that check.
 
-- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `accept_reject.md`** and pastes each page into the chat (select all, copy);
-  put the closest rejected papers first, so a few pages already teach something.
+- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `accept_reject.md`**, the ⭐ papers first, and either saves the page and
+  the PDF into `accept/` or `reject/`, or pastes the page into the chat (select all, copy).
 - Not chosen, no login is stored: the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
 
-Save each paper as `other_papers/reviews/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
+A page pasted into the chat is saved as `accept/<id>.md` or `reject/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
 CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
 
 ## Step 5: turn them into a lesson list
@@ -130,7 +150,7 @@ weakness that accepted papers share is not why the others failed. Report the tab
   decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
 - Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
   from that site until someone opens its OpenReview page.
-- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 12 cases. The first run downloads about
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases. The first run downloads about
   200 MB of lists.
 
 Related: [venue-judge-kit](../venue-judge-kit/SKILL.md) (the target venue's accepted papers and judge prompt),

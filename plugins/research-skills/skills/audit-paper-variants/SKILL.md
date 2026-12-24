@@ -90,6 +90,7 @@ A FAIL is fixed in the venue folder (cut venue words) or with a switch in `commo
 | 🟢 Judge fix to a shared sentence | Edit `common/` once, run the build-all script, read every draft's page gate. A draft pushed over its limit is fixed in its venue parts, never by forking the shared file. |
 | 🟡 Fix for one venue only | Venue folder, or a switch in `common/`. Say which in the commit message. |
 | 🔒 Within 6 h of a deadline | Write `FROZEN` in that draft first. Shared edits stop reaching it. Unfreeze only by owner order. |
+| 🕶️ Review mode | Each `venue.tex` records single- or double-blind as read from the venue's OpenReview submission invitation (`authors.readers` restricted to the venue means double-blind), never guessed. |
 | 🔢 Numbers | Only from generated macro files. A typed number in `common/` or a venue file is a gate FAIL. |
 | 🧩 LaTeX switches | A control word eats the space after it: write `\fi{}` and `\nName{}` mid-sentence. The array package does not expand a macro inside a column spec: switch the whole `\begin{tabular}{...}` through a macro. A macro may expand to `&`, so `\uses{a}{b}` can drop two columns for one venue. |
 | 🧾 Gates are per draft | A gate that passes on one draft says nothing about another. Every draft runs every gate. |

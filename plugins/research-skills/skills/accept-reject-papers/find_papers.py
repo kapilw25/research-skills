@@ -5,7 +5,8 @@
   rank  --paper P --facet F [--facet F]    shortlist per side (accept, reject) and per source, best match first; writes shortlist.json
         [--source S ...] [--top 25] [--out DIR] [--refresh]
   check accept_reject.json                 refuses a pick that is not in the list, sits on the wrong side, is not confirmed by the venue's
-                                           own site, is there twice, or has no reason; writes accept_reject.md next to it
+                                           own site, is there twice, has no reason, or (when the file names groups) no group; writes
+                                           accept_reject.md next to it, group by group, and marks the pages already saved
   --selftest
 Lists are Paper Copilot's public copies of OpenReview (github.com/papercopilot/paperlists), kept in ~/.cache/accept-reject-papers for 30 days.
 Accepted picks are checked against the venue's own site. OpenReview itself asks for a human check, so this script never calls it.
@@ -149,7 +150,8 @@ def norm(t):
 
 def problems(picks, lists, official):
     """what is wrong with the picks; lists = {source: papers()}, official = {source: {openreview id: (title, decision)}}"""
-    bad, seen = [], set()
+    bad, seen, groups = [], set(), picks.get("groups")
+    if groups is not None and (not groups or len(set(groups)) != len(groups)): bad.append("groups must be a list of different names")
     for side in ("accept", "reject"):
         if not picks.get(side): bad.append(f"no {side} picks")
         for p in picks.get(side) or []:
@@ -161,12 +163,42 @@ def problems(picks, lists, official):
             if norm(hit["title"]) != norm(p.get("title")): bad.append(f"{tag}: title differs from the list: {hit['title']}")
             if p["id"] in seen: bad.append(f"{tag}: picked twice")
             seen.add(p["id"])
+            if groups and p.get("group") not in groups: bad.append(f"{tag}: group {p.get('group')!r} is not one of the file's groups")
+            if not groups and p.get("group"): bad.append(f"{tag}: has a group, but the file names no groups")
             if len((p.get("why") or "").split()) < 5: bad.append(f"{tag}: say in one line why it is close to the paper")
             there = official[sid].get(p["id"])
             if side == "accept" and not there: bad.append(f"{tag}: the venue's own site does not list it as accepted")
             if side == "accept" and there and norm(there[0]) != norm(p["title"]): print(f"note {tag}: the venue's site has the newer title: {there[0]}")
             if side == "reject" and there: bad.append(f"{tag}: the venue's own site lists it as accepted")
     return bad
+
+
+def saved_pages(folder):
+    """the text of every review page already saved beside the list"""
+    return [norm(x.read_text(errors="replace")[:4000]) for d in ("accept", "reject", "reviews") for x in sorted((folder / d).glob("*.md"))]
+
+
+def page(picks, saved):
+    """the readable list: one table per side, or group by group when the file names groups; a side with no paper is said, not hidden"""
+    L = []
+    def state(p): return "✅ saved" if any(norm(p["title"]) in s for s in saved) else "⭐ open first" if p.get("open_first") else "⬜ to open"
+    def table(rows):
+        L.extend(["<!-- joined-words: off --> <!-- why: paper titles are quoted word for word -->", "| # | Paper | Venue | Scores | Why it is close | Page |", "|---|---|---|---|---|---|"])
+        for n, p in rows: L.append(f"| {n} | [{p['title'].replace('|', '/')}]({link(p)}) | {sources()[p['source']]['label']}, {p['status']} | {p['ratings']} | {p['why']} | {state(p)} |")
+        L.append("")
+    num = {side: list(enumerate(picks[side], 1)) for side in ("accept", "reject")}
+    if picks.get("groups"):
+        L.extend(["| Group | Accepted | Rejected |", "|---|---|---|"])
+        for g in picks["groups"]: L.append(f"| {g} | " + " | ".join(str(sum(p["group"] == g for p in picks[s])) for s in ("accept", "reject")) + " |")
+        L.append("")
+    for g in picks.get("groups") or [None]:
+        if g: L.extend([f"## {g}", ""])
+        for side, head in (("accept", "Accepted"), ("reject", "Rejected")):
+            rows = [(n, p) for n, p in num[side] if g is None or p["group"] == g]
+            L.extend([("### " if g else "## ") + head, ""])
+            if rows: table(rows)
+            else: L.extend(["None yet: a gap to fill.", ""])
+    return L
 
 
 def official_of(sid, refresh):
@@ -184,13 +216,11 @@ def cmd_check(a):
     lists = {s: papers(s, a.refresh) for s in ids}; official = {s: official_of(s, a.refresh) for s in ids}
     bad = problems(picks, lists, official)
     if bad: sys.exit("FAIL\n" + "\n".join("  " + b for b in bad))
-    L = [f"# Accepted and rejected papers closest to {picks['paper']}", "", f"Made {time.strftime('%Y-%m-%d')} by /research-skills:accept-reject-papers.", ""]
-    for side, head in (("accept", "Accepted"), ("reject", "Rejected")):
-        L += [f"## {head}", "", "<!-- joined-words: off --> <!-- why: paper titles are quoted word for word -->", "| # | Paper | Venue | Scores | Why it is close |", "|---|---|---|---|---|"]
-        for n, p in enumerate(picks[side], 1):
+    for side in ("accept", "reject"):
+        for p in picks[side]:
             x = next(x for x in lists[p["source"]][side] if x["id"] == p["id"]); p["ratings"], p["status"] = scores(x), x["status"]
-            L.append(f"| {n} | [{x['title'].replace('|', '/')}]({link(x)}) | {sources()[p['source']]['label']}, {x['status']} | {scores(x)} | {p['why']} |")
-        L.append("")
+    L = [f"# Accepted and rejected papers closest to {picks['paper']}", "", f"Made {time.strftime('%Y-%m-%d')} by /research-skills:accept-reject-papers.", ""]
+    L += page(picks, saved_pages(f.parent))
     L += ["Accepted papers are confirmed on the venue's own site. A rejection is known from Paper Copilot's copy of OpenReview plus the paper's",
           "absence from the venue's accepted list; open its link to read the decision, the reviews and the meta-review."]
     f.with_suffix(".md").write_text("\n".join(L) + "\n"); f.write_text(json.dumps(picks, indent=1, ensure_ascii=False) + "\n")
@@ -216,6 +246,11 @@ def selftest():
          ("a pick without a reason is refused", bool(problems({**base, "reject": [ok("reject", "r1", rej[0]["title"], "")]}, lists, off))),
          ("the same paper twice is refused", bool(problems({**base, "reject": base["reject"] * 2}, lists, off))),
          ("an empty side is refused", bool(problems({**base, "reject": []}, lists, off)))]
+    g = lambda n: {**base, "groups": ["Math", "Data"], "accept": [{**base["accept"][0], "group": "Math"}], "reject": [{**base["reject"][0], "group": n}]}
+    c += [("grouped picks pass", problems(g("Data"), lists, off) == []), ("a group the file does not name is refused", bool(problems(g("Other"), lists, off)))]
+    shown = {**g("Data"), **{s: [{**p, "ratings": "4", "status": "x", "open_first": True, "source": "iclr-db-2026"} for p in g("Data")[s]] for s in ("accept", "reject")}}
+    text = "\n".join(page(shown, [norm("Activity " + acc[0]["title"])]))
+    c += [("the list shows each group, its gaps and the saved pages", text.count("None yet") == 2 and text.count("✅ saved") == 1 and text.count("⭐ open first") == 1)]
     db, other = {"match": {"area": ["data"]}}, {"match": {}, "match_not": {"area": ["data"]}}
     rows = [{"area": "data"}, {"area": "safety"}, {"area": None}]
     c.append(("two sources split one list with no paper in both and none lost", [(belongs(x, db), belongs(x, other)) for x in rows] == [(True, False), (False, True), (False, True)]))
