@@ -23,6 +23,10 @@ can be used for any project [SwiPO, Hospital Bench, FactorJEPA and any new one, 
 | CVPR, ICCV, ECCV | never public | never public | [CVPR 2027](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines), [ICCV 2025](https://iccv.thecvf.com/Conferences/2025/AuthorGuidelines), [ECCV 2026](https://eccv.ecva.net/Conferences/2026/SubmissionPolicies) |
 | ACL ARR | not on the paper's page | not on the paper's page; some are donated to a research dataset | [ARR data](https://aclrollingreview.org/peer-review-data-collection/) |
 
+**Reference set for every project (owner pick, Wed Dec 23 2026): NeurIPS E&D plus ICLR datasets and benchmarks.** The script uses both by
+default. Together they also hold the best lessons: 27 papers rejected at ICLR 2026 were later accepted at NeurIPS 2026 E&D (matched by
+title and shared authors), for example TherapyGym and SENTINEL, so two public sets of reviews show what changed.
+
 Two traps:
 
 - The 57 public NeurIPS rejections are the ones whose authors agreed to show them, about 2% of all papers not accepted (970 accepted is 25.8% of
@@ -71,10 +75,11 @@ Commit `picks.json` and `picks.md`.
 
 OpenReview asks scripts to log in ("Log in even if your script only reads public data",
 [docs](https://docs.openreview.net/getting-started/using-the-api/installing-and-instantiating-the-python-client)) and shows a human check
-otherwise. Never work around that check. Two ways, both the owner's choice:
+otherwise. Never work around that check.
 
-- the owner opens the links in `picks.md` and saves or pastes each page;
-- the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
+- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `picks.md`** and pastes each page into the chat (select all, copy);
+  put the closest rejected papers first, so a few pages already teach something.
+- Not chosen, no login is stored: the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
 
 Save each paper as `accept_reject/reviews/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
 CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
