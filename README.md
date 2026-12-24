@@ -31,6 +31,14 @@ holds a semicolon, `--`, an em or en dash, an ellipsis glyph, curly quotes, "!",
 Furthermore, Notably ...) or one of about 55 stock LLM words is refused once with the hits. The same script checks paper sources:
 `python3 -I plugins/research-skills/hooks/ai_signature_gate.py <draft>/0_main.tex` (follows `\input`, exit 1 on any hit).
 
+Hardcoded hook, no skill and no agent: [poster_image_gate.py](plugins/research-skills/hooks/poster_image_gate.py) keeps the poster
+image (Figure 1, the hook) on page 1 of every paper draft (owner, Wed Dec 23 2026: "No compromise"). `git commit`, `git push` and
+`git_push.sh` are refused while a draft they carry fails, the session is told right after a LaTeX build, and a turn that built such
+a draft cannot end. A draft is a PDF with a same-name .tex that has an abstract; supplements, checklists and other people's papers
+are not drafts. Only a submitted draft is exempt: a `FROZEN` file in its folder that is already committed. Check by hand:
+`python3 -I plugins/research-skills/hooks/poster_image_gate.py <draft>/0_main.pdf`; `--selftest` runs 26 cases. It cannot see
+whether the image is a good hook: that stays a person's call.
+
 Hardcoded hook, no skill and no agent: [no_deferral_gate.py](plugins/research-skills/hooks/no_deferral_gate.py) runs at every
 stop. A line of the final reply that parks work ("needs code", "not built yet", "I build X next", "after the queue finishes",
 "for after the deadline", "deferred") is refused once, unless the same line names an owner-only blocker (the owner's go,
