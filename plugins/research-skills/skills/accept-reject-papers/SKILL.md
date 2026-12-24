@@ -71,7 +71,8 @@ Two traps:
 | 1, 2 find and pick | `paper-finder`, a new agent per project | our paper, the group names, the public lists | the chat, earlier picks, our reviews |
 | 3 audit | `relevance-auditor`, a new agent per run | our paper, title and abstract of every pick, random papers mixed in | the finder's reasons, sides, scores, decisions |
 | 3 check | the script | the lists, the venue's site, both files | nothing is hidden |
-| 4, 5 fetch and learn | the session | everything | |
+| 4 fetch | the session | everything | |
+| 5 learn | `lesson-writer`, a new agent per project | our paper, our TODO lists, all saved reviews | the chat |
 
 - The session names the groups and starts both agents; it never picks a paper itself. A session that has worked on the paper for days finds what it expects.
 - Never fork: a fork inherits the whole chat. Start each agent by its name with only the inputs its file lists, and never add an opinion or an earlier list.
@@ -182,6 +183,8 @@ python3 -I <this skill's folder>/get_reviews.py <list> --dry-run     # no login:
     review text was missing; the API gives a rating as its number, the web page adds the label ("5: Accept: ...").
     Try one paper first: `--only ID`.
   - Only what everyone may read is saved: a reply or field open to this account alone is left out, because the files may go to a public repo.
+  - Before a git push, run it once more with `--shrink` (no login): PDFs over 4 MB get smaller images, and a copy that lost a page or words is not
+    used. FactorJEPA's 31 papers went from 236 MB to 52 MB.
   - A saved page is never fetched or changed again. When the list names `groups`, each stage gets its own folder (owner pick, same day).
 - **Without a login:** the owner opens the links in `accept_reject.md`, the ⭐ papers first, and either saves the page and the PDF into the
   folder, or pastes the page into the chat (select all, copy).
@@ -197,8 +200,11 @@ Quote, never paraphrase from memory. No review text on disk means no row.
 | # | What the meta-review said (quote, paper) | Decided the outcome? | Is it true of our draft? | Fix |
 |---|---|---|---|---|
 
-Two forms: this table for a quick answer, or, as in SwiPO, a `TODOs.md` in the same folder with live dots and one picture per section, made by
+Two forms: this table for a quick answer, or a `TODOs.md` in the same folder with live dots and one picture per section, made by
 [sync-official-review](../sync-official-review/SKILL.md) with a second profile (rows L1 and up, `todo.file` set to this folder's TODOs.md).
+The second form is the standard (SwiPO, FactorJEPA and Hospital-Bench, Thu Dec 24 2026). Start a fresh `lesson-writer` for it:
+
+> Paper: [path]. TODO lists: [paths]. Profile: [path]. Reviews: [other_papers folder]. Example: [another project's other_papers/TODOs.md and facts file].
 
 Start with the points that appear in two or more rejections. Then check that the accepted papers really did better on the same point; a
 weakness that accepted papers share is not why the others failed. Report the table; the owner picks what to change.
@@ -209,7 +215,7 @@ weakness that accepted papers share is not why the others failed. Report the tab
   decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
 - Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
   from that site until someone opens its OpenReview page.
-- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 25 cases, and 15 in `get_reviews.py`
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 25 cases, and 17 in `get_reviews.py`
   against a pretend server. The first run downloads about
   200 MB of lists.
 

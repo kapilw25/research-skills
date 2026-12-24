@@ -2,6 +2,7 @@
 """get_reviews.py: save the PDF and the word-for-word reviews of every picked paper through OpenReview's own API.
     keyrun OPENREVIEW_USERNAME,OPENREVIEW_PASSWORD -- python3 -I get_reviews.py accept_reject.json [--only ID,ID] [--dry-run]
     python3 -I get_reviews.py accept_reject.json --dry-run       # no login: what is saved, what would be fetched
+    python3 -I get_reviews.py accept_reject.json --shrink        # no login: smaller images in saved PDFs over 4 MB, before a git push
     python3 -I get_reviews.py --selftest
 Writes <Venue>_<Year>_<title>.pdf and .md per paper beside the list, in accept/ or reject/, inside one folder per stage when the list
 names groups (1_diagnostic_evaluation/accept/). A file that exists is never changed.
@@ -19,6 +20,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -197,6 +199,35 @@ def run(list_file, api, only=None, dry=False):
     print(f"{n} papers fetched, {sum(bool(saved(folder, s, p['title'])) for s, p in todo)} of {len(todo)} saved")
 
 
+def good_copy(old, new):
+    """(bytes, pages, words) of both: the copy counts only if it is much smaller, with every page and (within 1%) every word"""
+    return new[0] < 0.8 * old[0] and new[1] == old[1] > 0 and abs(new[2] - old[2]) <= 0.01 * old[2]
+
+
+def measure(f):
+    info = subprocess.run(["pdfinfo", str(f)], capture_output=True, text=True).stdout
+    words = subprocess.run(["pdftotext", str(f), "-"], capture_output=True).stdout.split()
+    return f.stat().st_size, int((re.search(r"Pages:\s+(\d+)", info) or [0, 0])[1]), len(words)
+
+
+def shrink(list_file, over=4_000_000):
+    """31 papers of one project were 236 MB, 52 MB after this (Thu Dec 24 2026); git keeps every byte forever"""
+    folder = Path(list_file).resolve().parent
+    pdfs = sorted(folder.glob("**/accept/*.pdf")) + sorted(folder.glob("**/reject/*.pdf"))
+    before = sum(f.stat().st_size for f in pdfs)
+    for f in [f for f in pdfs if f.stat().st_size > over]:
+        with tempfile.TemporaryDirectory() as t:
+            new = Path(t) / "small.pdf"
+            r = subprocess.run(["gs", "-dSAFER", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dPDFSETTINGS=/ebook", f"-sOutputFile={new}", str(f)],
+                               capture_output=True)
+            old_m, new_m = measure(f), measure(new) if r.returncode == 0 and new.exists() else (0, 0, 0)
+            ok = good_copy(old_m, new_m)
+            if ok:
+                f.write_bytes(new.read_bytes())
+        print(f"{'smaller' if ok else 'kept   '} {old_m[0] / 1e6:6.1f} MB -> {new_m[0] / 1e6:5.1f} MB, words {old_m[2]} -> {new_m[2]}, {f.name}", flush=True)
+    print(f"{len(pdfs)} PDFs: {before / 1e6:.0f} MB -> {sum(f.stat().st_size for f in pdfs) / 1e6:.0f} MB")
+
+
 def selftest():
     seen, busy = [], [1]
     paper = {"id": "F1", "forum": "F1", "invitations": ["V/-/Submission"], "signatures": ["V/Authors"],
@@ -288,6 +319,8 @@ def selftest():
         run(lst, a)
         ok.append(("a list with stages gets one folder per stage", (t / "2_ABC_30K_bench/reject/ICLR_2026_A_Toy_Paper.md").exists()))
     srv.shutdown()
+    ok.append(("a smaller PDF with every page and word is used", good_copy((45_000_000, 27, 15104), (1_700_000, 27, 15104))))
+    ok.append(("a smaller PDF that lost words is not (FindingDory, Dec 24 2026)", not good_copy((43_309_000, 38, 25903), (13_494_000, 38, 20822))))
     for name, good in ok:
         print("ok  " if good else "FAIL", name)
     print(f"selftest {sum(g for _, g in ok)}/{len(ok)}")
@@ -299,12 +332,15 @@ def main():
     ap.add_argument("list", nargs="?")
     ap.add_argument("--only", help="paper ids, comma separated")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--shrink", action="store_true", help="smaller images in saved PDFs over 4 MB (needs gs and poppler)")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
     if not a.list:
         ap.error("give the accept_reject.json")
+    if a.shrink:
+        return shrink(a.list) or 0
     api = Api()
     if not a.dry_run:
         user, password = os.environ.get("OPENREVIEW_USERNAME"), os.environ.get("OPENREVIEW_PASSWORD")
