@@ -16,7 +16,7 @@ overleaf/official_review/                      our own reviews (sync-official-re
 overleaf/official_review/other_papers/         other people's papers, one set for ALL open submissions of the project
     accept_reject.json                         the picks (Step 2)
     accept_reject.md                           the readable list (written by Step 3)
-    accept/  reject/                           the pages the owner saved: the paper's PDF and the pasted reviews as .md (Step 4)
+    <n>_<stage>/accept/  <n>_<stage>/reject/   each paper's PDF and its reviews as .md (Step 4); plain accept/ and reject/ without groups
 ```
 
 Never inside one venue's draft folder: the same picks serve every open draft. A repo with papers in sub-folders uses
@@ -127,11 +127,26 @@ OpenReview asks scripts to log in ("Log in even if your script only reads public
 [docs](https://docs.openreview.net/getting-started/using-the-api/installing-and-instantiating-the-python-client)) and shows a human check
 otherwise. Never work around that check.
 
-- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `accept_reject.md`**, the ⭐ papers first, and either saves the page and
-  the PDF into `accept/` or `reject/`, or pastes the page into the chat (select all, copy).
-- Not chosen, no login is stored: the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
+- **With a login (owner pick, Thu Dec 24 2026): `get_reviews.py` saves the PDF and the word-for-word page of every pick**, the ⭐ papers first:
 
-A page pasted into the chat is saved as `accept/<id>.md` or `reject/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
+```bash
+keyrun OPENREVIEW_USERNAME,OPENREVIEW_PASSWORD -- python3 -I <this skill's folder>/get_reviews.py overleaf/official_review/other_papers/accept_reject.json
+python3 -I <this skill's folder>/get_reviews.py <list> --dry-run     # no login: what is saved, what would be fetched; --only ID,ID for some papers
+```
+
+  - The docs name no API key, only the account's user name and password. The owner writes both into the shared env file; Claude never reads
+    that file and loads the two names through `keyrun`. The same password can edit submissions, and no read-only login was found, so the script
+    posts nothing but the login, and the owner may delete the two lines after the run.
+  - An account with a second login step needs the authenticator app method and its setup secret in `OPENREVIEW_TOTP_SECRET`
+    ([docs](https://docs.openreview.net/getting-started/using-the-api/using-multi-factor-authentication-in-unattended-scripts)).
+  - One request at a time; a busy answer is waited out; a human check, a wrong id, a page without reviews or a lost word stops the run.
+  - Tested on a pretend server only (Thu Dec 24 2026); the first run on the real site waits for a login. Try one paper first: `--only ID`.
+  - A saved page is never fetched or changed again. When the list names `groups`, each stage gets its own folder (owner pick, same day).
+- **Without a login:** the owner opens the links in `accept_reject.md`, the ⭐ papers first, and either saves the page and the PDF into the
+  folder, or pastes the page into the chat (select all, copy).
+- **Before pushing to a public repo, ask the owner:** reviews are CC BY 4.0, but each PDF has its own licence (on its OpenReview page).
+
+A page pasted into the chat is saved in the same folder as `<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
 CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
 
 ## Step 5: turn them into a lesson list
@@ -150,7 +165,8 @@ weakness that accepted papers share is not why the others failed. Report the tab
   decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
 - Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
   from that site until someone opens its OpenReview page.
-- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases. The first run downloads about
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases, and 14 in `get_reviews.py`
+  against a pretend server. The first run downloads about
   200 MB of lists.
 
 Related: [venue-judge-kit](../venue-judge-kit/SKILL.md) (the target venue's accepted papers and judge prompt),

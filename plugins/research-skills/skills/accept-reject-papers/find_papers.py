@@ -175,7 +175,7 @@ def problems(picks, lists, official):
 
 def saved_pages(folder):
     """the text of every review page already saved beside the list"""
-    return [norm(x.read_text(errors="replace")[:4000]) for d in ("accept", "reject", "reviews") for x in sorted((folder / d).glob("*.md"))]
+    return [norm(x.read_text(errors="replace")[:4000]) for x in sorted(folder.rglob("*.md")) if x.parent.name in ("accept", "reject", "reviews")]
 
 
 def page(picks, saved):
