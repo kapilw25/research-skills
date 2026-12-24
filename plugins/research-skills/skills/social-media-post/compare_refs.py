@@ -3,9 +3,9 @@
 and update /social-media-post SKILL to compare each day's generated video with these 6 ones / goal: OUR video should be just animation of
 just single shot / currently it seems to be just zooming in and out across various numbers").
 
-  python3 -I compare_refs.py --fetch   --refs <local dir>                  # download the 6 videos (local only, never committed)
+  python3 -I compare_refs.py --fetch   --refs <local dir>                  # download the 6 videos again at full size from their X posts
   python3 -I compare_refs.py --measure --refs <local dir>                  # measure them again into reference_videos.json
-  python3 -I compare_refs.py <our.mp4> [--refs <local dir>] [--out <dir>]  # table and verdict; compare.png when the 6 are on disk
+  python3 -I compare_refs.py <our.mp4> [--refs <local dir>] [--out <dir>]  # table, verdict and compare.png (default: the small copies in reference_videos/)
   python3 -I compare_refs.py --selftest
 
 What is measured:
@@ -29,6 +29,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF_JSON = os.path.join(HERE, "reference_videos.json")
+REF_DIR = os.path.join(HERE, "reference_videos")   # small copies (480 px high at most), credited in its README.md
 GW, GH, FPS = 128, 72, 5
 BOX = (10, 10, GW - 10, GH - 10)   # the frame edge brings new picture in during a pan, so it is not judged
 CUT = 0.30                         # ffmpeg scene score of a jump to another shot
@@ -95,6 +96,11 @@ def measure(mp4):
 
 
 def refs(): return json.load(open(REF_JSON, encoding="utf-8"))
+
+
+def ref_dir(d=None):
+    """The first folder that holds all 6 videos: the given one, else the small copies beside this script; None when neither does."""
+    return next((x for x in (d, REF_DIR) if x and all(os.path.exists(os.path.join(x, v["file"])) for v in refs()["videos"])), None)
 
 
 def floor_pct(r=None):
@@ -187,9 +193,10 @@ def main():
         json.dump(r, open(REF_JSON, "w", encoding="utf-8"), indent=1, ensure_ascii=False); print("lowest single-shot reference:", floor_pct(r), "%"); return 0
     if not a or a[0].startswith("-"): print(__doc__); return 2
     r = refs(); m = measure(a[0]); table("Ours", m, r)
-    if d and all(os.path.exists(os.path.join(d, v["file"])) for v in r["videos"]):
-        out = opt("--out") or d; os.makedirs(out, exist_ok=True); p = os.path.join(out, "compare.png")
-        picture([("OURS", a[0], m)] + [(v["name"], os.path.join(d, v["file"]), v) for v in r["videos"]], p); print("picture:", p)
+    src = ref_dir(d)
+    if src:
+        out = opt("--out") or d or os.path.dirname(os.path.abspath(a[0])); os.makedirs(out, exist_ok=True); p = os.path.join(out, "compare.png")
+        picture([("OURS", a[0], m)] + [(v["name"], os.path.join(src, v["file"]), v) for v in r["videos"]], p); print("picture:", p)
     bad = findings(m, r); print("\n".join(["REFUSED:"] + [" - " + b for b in bad]) if bad else f"PASS: one shot, moving by itself {m['moves_pct']}% of the time (floor {floor_pct(r)}%)")
     return 1 if bad else 0
 

@@ -27,7 +27,7 @@ the end one line says what to type to try it. The owner looks at it on the phone
 |---|---|
 | `rotation` | one entry per project: `project`, `session` (its Claude Code session name), `repo_dir`, `facts_dir`, `links` (code, leaderboard, arXiv) |
 | `start_date` | the day the first rotation entry posts; then one entry per day, round and round |
-| `refs_dir` | local folder with the 6 reference videos (never committed); with it on disk the check also draws compare.png |
+| `refs_dir` | optional local folder: compare.png is written there, and full-size copies of the 6 videos in it are used first |
 | `post_time` | about when the post goes out, California time (default 13:00) |
 | `post_route` | `chrome` (Claude in Chrome on the owner's computer) or `manual` (the owner copies) |
 | `posts_log` | the posting project's log of every post (`film`: sha256, start and end; video, post link) |
@@ -60,8 +60,10 @@ agent's screen), from the ORIGINAL recording, not a re-cut copy (the first try u
 | 🔴 Ours, Dec 21, 22 and 23 (zooms) | 1 | 59.0 | 2 | 13%, 18%, 13% |
 
 "Moves by itself" is the share of the film in which something changes that no zoom or pan of the earlier picture explains. The rule: 0
-cuts, and at least the lowest single-shot reference (76%). `reference_videos.json` holds the links and numbers; `compare_refs.py --fetch
---refs <refs_dir>` downloads the 6 again. They are other people's work: they and compare.png stay on the disk, never in git or in a post.
+cuts, and at least the lowest single-shot reference (76%). `reference_videos.json` holds the links and numbers, and
+[reference videos](reference_videos/README.md) holds small copies with credit to each poster (owner pick, Wed Dec 23 2026: in this public
+repo). They are other people's work: never in a post of ours, and a copy goes at once when its owner asks. `compare_refs.py --fetch
+--refs <folder>` downloads the full-size ones.
 
 ## facts.json (written by the project's own session)
 

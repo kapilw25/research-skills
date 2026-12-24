@@ -13,7 +13,7 @@ Refuses (exit 1):
   words  every rule of common.text_findings (one film, no link or @handle in the main post, the reply carries the links and the end
          command, the command starts with git clone or pip install, each number has a source, banned words, a closing question)
   repeat a stretch of film already posted (the posts log keeps each posted film's sha256, start and end)
-Prints our video beside the 6 references; with the profile's refs_dir on disk it also writes compare.png there (local, never committed).
+Prints our video beside the 6 references; it also writes compare.png into the profile's refs_dir, else beside the video (never in a post).
 On PASS it writes <posts log dir>/latest_video.json; the approval gate (x_post_gate.py) lets Chrome post only that file, and only after
 the owner taps "Post it" on a question that names its first 8 sha256 characters.
 """
@@ -70,11 +70,12 @@ def video_findings(d, info):
 
 
 def shot_findings(mp4, refs_dir):
-    """The video beside the 6 references: table, picture (only when the 6 are on this disk), and what the single-shot rule refuses."""
+    """The video beside the 6 references: table, picture, and what the single-shot rule refuses."""
     r = compare_refs.refs(); m = compare_refs.measure(mp4); compare_refs.table("Ours", m, r)
-    if refs_dir and all(os.path.exists(os.path.join(refs_dir, v["file"])) for v in r["videos"]):
-        compare_refs.picture([("OURS", mp4, m)] + [(v["name"], os.path.join(refs_dir, v["file"]), v) for v in r["videos"]], os.path.join(refs_dir, "compare.png"))
-        print("picture:", os.path.join(refs_dir, "compare.png"))
+    src = compare_refs.ref_dir(refs_dir)
+    if src:
+        out = refs_dir or os.path.dirname(os.path.abspath(mp4)); os.makedirs(out, exist_ok=True); p = os.path.join(out, "compare.png")
+        compare_refs.picture([("OURS", mp4, m)] + [(v["name"], os.path.join(src, v["file"]), v) for v in r["videos"]], p); print("picture:", p)
     late = m["starts_s"] is None or m["starts_s"] > 1
     return m, compare_refs.findings(m, r) + ([f"single shot: nothing moves by itself in the first second (first at {m['starts_s']} s)"] if late else [])
 
