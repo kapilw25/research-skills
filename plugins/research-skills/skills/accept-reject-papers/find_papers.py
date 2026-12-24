@@ -4,8 +4,8 @@
   sources                                  the venues it knows, how many papers are public on each side, who can see the reviews
   rank  --paper P --facet F [--facet F]    shortlist per side (accept, reject) and per source, best match first; writes shortlist.json
         [--source S ...] [--top 25] [--out DIR] [--refresh]
-  check PICKS.json                         refuses a pick that is not in the list, sits on the wrong side, is not confirmed by the venue's
-                                           own site, is there twice, or has no reason; writes PICKS.md next to it
+  check accept_reject.json                 refuses a pick that is not in the list, sits on the wrong side, is not confirmed by the venue's
+                                           own site, is there twice, or has no reason; writes accept_reject.md next to it
   --selftest
 Lists are Paper Copilot's public copies of OpenReview (github.com/papercopilot/paperlists), kept in ~/.cache/accept-reject-papers for 30 days.
 Accepted picks are checked against the venue's own site. OpenReview itself asks for a human check, so this script never calls it.
@@ -178,7 +178,7 @@ def cmd_check(a):
     if bad: sys.exit("FAIL\n" + "\n".join("  " + b for b in bad))
     L = [f"# Accepted and rejected papers closest to {picks['paper']}", "", f"Made {time.strftime('%Y-%m-%d')} by /research-skills:accept-reject-papers.", ""]
     for side, head in (("accept", "Accepted"), ("reject", "Rejected")):
-        L += [f"## {head}", "", "| # | Paper | Venue | Scores | Why it is close |", "|---|---|---|---|---|"]
+        L += [f"## {head}", "", "<!-- joined-words: off --> <!-- why: paper titles are quoted word for word -->", "| # | Paper | Venue | Scores | Why it is close |", "|---|---|---|---|---|"]
         for n, p in enumerate(picks[side], 1):
             x = next(x for x in lists[p["source"]][side] if x["id"] == p["id"]); p["ratings"], p["status"] = scores(x), x["status"]
             L.append(f"| {n} | [{x['title'].replace('|', '/')}]({link(x)}) | {sources()[p['source']]['label']}, {x['status']} | {scores(x)} | {p['why']} |")

@@ -9,6 +9,20 @@ argument-hint: <paper.pdf or .tex> [source ...]
 Accepted papers show the bar. Rejected papers with public meta-reviews show what falls below it. This skill finds both for one paper.
 It holds only the method; a project's picks stay in that project.
 
+## Where the files live (owner picks, Wed Dec 23 2026: beside our own reviews, folder name `other_papers`)
+
+```text
+overleaf/official_review/                      our own reviews (sync-official-review)
+overleaf/official_review/other_papers/         other people's papers, one set for ALL open submissions of the project
+    accept_reject.json                         the picks (Step 2)
+    accept_reject.md                           the readable list (written by Step 3)
+    reviews/<OpenReview id>.md                 pasted reviews (Step 4)
+```
+
+Never inside one venue's draft folder: the same picks serve every open draft. A repo with papers in sub-folders uses
+`papers/<paper>/overleaf/official_review/other_papers/`. Keep the sub-folder: files placed directly in `official_review/` are taken for
+our own reviews by the sync hook and the review simulator.
+
 Owner, Wed Dec 23 2026: "build a SKILL to find 5 (accept) and 5(reject) papers from above NeurIPS [D&B] URL MOST RELEVANT, so that they
 can be used for any project [SwiPO, Hospital Bench, FactorJEPA and any new one, such as RL environment.]"
 
@@ -55,10 +69,10 @@ The rank is word overlap, not judgment. Read the abstracts in `shortlist.json` (
 2. Prefer one or two low-scored accepted papers and one or two high-scored rejected ones: the border is where the lesson is.
 3. When fewer than 5 rejected papers are close, say so and fill from the ICLR source instead of stretching a weak match.
 
-Write `<draft folder>/feedback/input/accept_reject/picks.json`:
+Write `overleaf/official_review/other_papers/accept_reject.json` (`paper` names the project and the draft it was ranked against):
 
 ```json
-{"paper": "SwiPO (ACL 2027 draft)",
+{"paper": "SwiPO, all open submissions (ranked against the ACL 2027 draft)",
  "accept": [{"source": "neurips-ed-2026", "id": "eDvLM8DzS1", "title": "...", "why": "one line: what it shares with our paper"}],
  "reject": [{"source": "neurips-ed-2026", "id": "V6hRUbmMdC", "title": "...", "why": "..."}]}
 ```
@@ -66,10 +80,10 @@ Write `<draft folder>/feedback/input/accept_reject/picks.json`:
 ## Step 3: check
 
 ```bash
-python3 -I $S check <draft folder>/feedback/input/accept_reject/picks.json     # exit 1 on any wrong pick; writes picks.md next to it
+python3 -I $S check overleaf/official_review/other_papers/accept_reject.json     # exit 1 on any wrong pick; writes accept_reject.md
 ```
 
-Commit `picks.json` and `picks.md`.
+Commit both files. When a new draft opens with a different question, rank again against it and add only what the list lacks.
 
 ## Step 4: get the review texts, the allowed way
 
@@ -77,11 +91,11 @@ OpenReview asks scripts to log in ("Log in even if your script only reads public
 [docs](https://docs.openreview.net/getting-started/using-the-api/installing-and-instantiating-the-python-client)) and shows a human check
 otherwise. Never work around that check.
 
-- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `picks.md`** and pastes each page into the chat (select all, copy);
+- **Default (owner pick, Wed Dec 23 2026): the owner opens the links in `accept_reject.md`** and pastes each page into the chat (select all, copy);
   put the closest rejected papers first, so a few pages already teach something.
 - Not chosen, no login is stored: the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
 
-Save each paper as `accept_reject/reviews/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
+Save each paper as `other_papers/reviews/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
 CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
 
 ## Step 5: turn them into a lesson list
