@@ -96,6 +96,7 @@ Dots: 🟢 done · 🟡 partly or running · 🔵 queued · 🔴 open · ⚪ ski
 tasks were refused as unknown ids). Each section starts with its picture: the section's kid question, a toy
 (roads, race, board, doors, grid, page, box, receipt), every issue with its reviewer dot and our dot, and two bars (reviewer asks met, our
 fixes). Run it from the project's 15-minute cron so the dots and pictures follow the living TODO file.
+A second list (profile `sync-official-review_<name>.md`, such as the lessons from other people's papers) runs in the same call.
 
 Needs column (owner, Mon Dec 14 2026: "should we add 1 more column for {resources: {human-rater, GPU, non-GPU, etc}} ... keep the column as
 concise as possible"; picks: filled by the script, only what is left, an emoji plus one word each, GPU and CPU must look different). With

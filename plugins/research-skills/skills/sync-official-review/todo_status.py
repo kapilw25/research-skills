@@ -2,11 +2,14 @@
 """Status dots and one picture per section for the review TODO file, from the task statuses in the project's living TODO files.
     python3 -I todo_status.py [--root <project>] [--profile <profile.md>]   # rewrites the dots of the two fix columns and the section pictures
     python3 -I todo_status.py --selftest
+Without --profile it runs the project's profile and every second list beside it (sync-official-review_<name>.md, such as other people's papers),
+so one timer line keeps all lists current.
 With todo.resources in the profile, a fourth column says what each row still needs (GPU, raters, CPU ...): the kinds of its tasks that
 are not done or skipped. A task's kind comes from its section heading in the living TODO file (resources.sections), unless its Status
 cell carries a marker emoji (resources.markers), which then replaces it.
 """
 import argparse
+import glob
 import os
 import re
 import sys
@@ -261,18 +264,26 @@ def main():
     ap.add_argument("--root", default=os.getcwd())
     ap.add_argument("--profile", default=None)
     args = ap.parse_args()
-    prof = load_profile(args.root, args.profile)
+    if args.profile:
+        return update(args.root, args.profile)
+    second = sorted(glob.glob(os.path.join(args.root, ".claude", "skill-profiles", "sync-official-review_*.md")))
+    return max([update(args.root, p) for p in [None] + second])   # every list runs, a failure in one still fails the call
+
+
+def update(root, profile):
+    """The dots and pictures of one list."""
+    prof = load_profile(root, profile)
     t = prof["todo"]
     if t is None:
         print("todo_status: the profile has no 'todo' block, nothing to do")
         return 0
-    target = os.path.join(args.root, t["file"])
+    target = os.path.join(root, t["file"])
     here = os.path.dirname(target)
     res = t["resources"]
     if res:
-        status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"], res)
+        status, kinds = task_status([os.path.join(root, s) for s in t["sources"]], t["task_id"], res)
     else:
-        status, kinds = task_status([os.path.join(args.root, s) for s in t["sources"]], t["task_id"]), {}
+        status, kinds = task_status([os.path.join(root, s) for s in t["sources"]], t["task_id"]), {}
     if res and res.get("compose"):
         kinds = compose(kinds, res["compose"])
     if res and res.get("priority"):
@@ -332,7 +343,7 @@ def main():
             made.add(name)
             h = next(i for i, ln in enumerate(lines) if ln.startswith("## ") and ln.endswith(title))
             img = f"![{sec['question']}]({rel})"
-            old = [k for k in range(h + 1, min(h + 4, len(lines))) if lines[k].startswith(f"![") and f"({t['pictures_dir']}/" in lines[k]]
+            old = [k for k in range(h + 1, min(h + 4, len(lines))) if lines[k].startswith("![") and f"({t['pictures_dir']}/" in lines[k]]
             if old:
                 lines[old[0]] = img
             else:
