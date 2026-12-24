@@ -1,0 +1,101 @@
+---
+name: accept-reject-papers
+description: Find the 5 accepted and 5 rejected papers closest to a project's paper at a venue with public reviews (NeurIPS 2026 Evaluations and Datasets by default, plus ICLR 2026 datasets and benchmarks, where every rejection is public), with their review scores and OpenReview links, for any project (SwiPO, Hospital Bench, FactorJEPA, an RL environment). A script ranks the public lists against the paper's title, abstract and topics; Claude reads the abstracts and picks; the script then refuses an invented id, a wrong title, a pick on the wrong side, or an accepted pick the venue's own site does not confirm. The reviews and meta-reviews are then read as a lesson list for the draft. Use when the owner asks for accepted and rejected papers, meta-reviews, "why was a paper like ours rejected", NeurIPS D&B or E&D examples, or calibration with rejections, and before judging a benchmark paper.
+argument-hint: <paper.pdf or .tex> [source ...]
+---
+
+# /accept-reject-papers: 5 papers that got in, 5 that did not, both close to ours
+
+Accepted papers show the bar. Rejected papers with public meta-reviews show what falls below it. This skill finds both for one paper.
+It holds only the method; a project's picks stay in that project.
+
+Owner, Wed Dec 23 2026: "build a SKILL to find 5 (accept) and 5(reject) papers from above NeurIPS [D&B] URL MOST RELEVANT, so that they
+can be used for any project [SwiPO, Hospital Bench, FactorJEPA and any new one, such as RL environment.]"
+
+## Which venues can teach us (each rule read on the venue's own page, Dec 23 2026)
+
+| Venue | Reviews of accepted papers | Reviews of rejected papers | Source |
+|---|---|---|---|
+| NeurIPS 2026 E&D | public | only if the authors agree: 57 papers | [reviewer guide](https://neurips.cc/Conferences/2026/EvaluationsDatasetsReviewerGuidelines) |
+| ICLR 2026 and 2027 | public | public, all of them: 621 in datasets and benchmarks | [2026 guide](https://iclr.cc/Conferences/2026/AuthorGuide), [2027 call](https://iclr.cc/Conferences/2027/CallForPapers) |
+| ICML 2026 | public | only if the authors agree | [2026 call](https://icml.cc/Conferences/2026/CallForPapers) |
+| DMLR | public | only if the authors agree | [reviewer guide](https://data.mlr.press/reviewer-guidelines) |
+| CVPR, ICCV, ECCV | never public | never public | [CVPR 2027](https://cvpr.thecvf.com/Conferences/2027/AuthorGuidelines), [ICCV 2025](https://iccv.thecvf.com/Conferences/2025/AuthorGuidelines), [ECCV 2026](https://eccv.ecva.net/Conferences/2026/SubmissionPolicies) |
+| ACL ARR | not on the paper's page | not on the paper's page; some are donated to a research dataset | [ARR data](https://aclrollingreview.org/peer-review-data-collection/) |
+
+Two traps:
+
+- The 57 public NeurIPS rejections are the ones whose authors agreed to show them, about 2% of all papers not accepted (970 accepted is 25.8% of
+  the submissions). They are examples, never statistics: write "a paper like ours was rejected for X", never "X is the usual reason".
+- Another venue's reviews do not know the target venue's scope. For the target's own bar use
+  [venue-judge-kit](../venue-judge-kit/SKILL.md) (its accepted papers and its call) next to this skill.
+
+## Step 1: rank
+
+```bash
+S=<this skill's folder>/find_papers.py
+python3 -I $S sources                                   # venues, counts, who can see the reviews
+python3 -I $S rank --paper <draft>/0_main.pdf --out <scratch folder> \
+    --facet "<topic in 5 to 15 words>" --facet "<method>" --facet "<how it is evaluated>" --facet "<its main finding>"
+```
+
+Give 3 to 6 facets: topic, method, evaluation style, the finding, the paper type (audit, benchmark, dataset). One facet alone returns
+near copies of one word. A new venue or year is one entry in `sources.json`.
+
+## Step 2: read and pick
+
+The rank is word overlap, not judgment. Read the abstracts in `shortlist.json` (at least the top 15 of each side) and pick 5 and 5:
+
+1. Same question first, same evaluation type second, same field last. An audit in chemistry teaches an audit paper more than a safety
+   dataset does.
+2. Prefer one or two low-scored accepted papers and one or two high-scored rejected ones: the border is where the lesson is.
+3. When fewer than 5 rejected papers are close, say so and fill from the ICLR source instead of stretching a weak match.
+
+Write `<draft folder>/feedback/input/accept_reject/picks.json`:
+
+```json
+{"paper": "SwiPO (ACL 2027 draft)",
+ "accept": [{"source": "neurips-ed-2026", "id": "eDvLM8DzS1", "title": "...", "why": "one line: what it shares with our paper"}],
+ "reject": [{"source": "neurips-ed-2026", "id": "V6hRUbmMdC", "title": "...", "why": "..."}]}
+```
+
+## Step 3: check
+
+```bash
+python3 -I $S check <draft folder>/feedback/input/accept_reject/picks.json     # exit 1 on any wrong pick; writes picks.md next to it
+```
+
+Commit `picks.json` and `picks.md`.
+
+## Step 4: get the review texts, the allowed way
+
+OpenReview asks scripts to log in ("Log in even if your script only reads public data",
+[docs](https://docs.openreview.net/getting-started/using-the-api/installing-and-instantiating-the-python-client)) and shows a human check
+otherwise. Never work around that check. Two ways, both the owner's choice:
+
+- the owner opens the links in `picks.md` and saves or pastes each page;
+- the owner puts an OpenReview login in the shared env file, and it is loaded only through the project's key runner.
+
+Save each paper as `accept_reject/reviews/<id>.md`: decision, meta-review, then each review with its score. Reviews on OpenReview are
+CC BY 4.0 ([terms](https://openreview.net/legal/terms)): keep the link with the text.
+
+## Step 5: turn them into a lesson list
+
+Quote, never paraphrase from memory. No review text on disk means no row.
+
+| # | What the meta-review said (quote, paper) | Decided the outcome? | Is it true of our draft? | Fix |
+|---|---|---|---|---|
+
+Start with the points that appear in two or more rejections. Then check that the accepted papers really did better on the same point; a
+weakness that accepted papers share is not why the others failed. Report the table; the owner picks what to change.
+
+## Sources and limits
+
+- Lists: Paper Copilot's public copy of OpenReview ([paperlists](https://github.com/papercopilot/paperlists)): titles, abstracts, scores and
+  decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
+- Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
+  from that site until someone opens its OpenReview page.
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 11 cases.
+
+Related: [venue-judge-kit](../venue-judge-kit/SKILL.md) (the target venue's accepted papers and judge prompt),
+[sync-official-review](../sync-official-review/SKILL.md) (our own reviews).

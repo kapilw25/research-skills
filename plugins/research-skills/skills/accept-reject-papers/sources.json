@@ -1,0 +1,22 @@
+{
+  "neurips-ed-2026": {
+    "label": "NeurIPS 2026 Evaluations & Datasets",
+    "list": "https://media.githubusercontent.com/media/papercopilot/paperlists/main/nips/nips2026.json",
+    "match": {"track": ["Evaluations & Datasets"]},
+    "accept": ["Oral", "Spotlight", "Poster"], "reject": ["Reject"],
+    "official": "https://neurips.cc/static/virtual/data/neurips-2026-orals-posters.json",
+    "official_match": "NeurIPS.cc/2026/Evaluations_and_Datasets_Track",
+    "reviews": "accepted: always public; rejected: only when the authors opted in",
+    "policy_url": "https://neurips.cc/Conferences/2026/EvaluationsDatasetsReviewerGuidelines"
+  },
+  "iclr-db-2026": {
+    "label": "ICLR 2026, area datasets and benchmarks",
+    "list": "https://media.githubusercontent.com/media/papercopilot/paperlists/main/iclr/iclr2026.json",
+    "match": {"primary_area": ["datasets and benchmarks"]},
+    "accept": ["Oral", "Spotlight", "Poster"], "reject": ["Reject"],
+    "official": "https://iclr.cc/static/virtual/data/iclr-2026-orals-posters.json",
+    "official_match": "ICLR.cc/2026/Conference",
+    "reviews": "accepted and rejected: public",
+    "policy_url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
+  }
+}
