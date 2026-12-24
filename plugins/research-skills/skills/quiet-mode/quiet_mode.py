@@ -4,8 +4,9 @@
 
   --prompt   UserPromptSubmit hook. A prompt whose first line starts with "quiet mode on" or "quiet mode off" (the typo "quite" too), or a
              prompt of 80 characters or less that says it, turns the switch on or off for that project. While on, every prompt gets a reminder
-             in context: final reply at most 1 line, no mid-turn status updates unless the owner asked.
-  --stop     Stop hook. While on, a final reply longer than 1 non-empty line is refused (exit 2) with how to shorten it, at most 2 times in
+             in context: final reply 1 line or up to 5 short bullets, no mid-turn status updates unless the owner asked.
+  --stop     Stop hook. While on, a final reply that is neither 1 line nor up to 5 bullets of 200 characters or less (owner, button, Thu Dec 24
+             2026: "Up to 5 bullets", after Wed Dec 23 "Always answer in bullet lines") is refused (exit 2) with how to shorten it, at most 2 times in
              10 minutes so a refusal can never loop. The owner's own request for detail lifts the limit for that turn ("list", "table",
              "explain", "details", "full", "show me", "step by step").
   --status   print on or off for the current folder.
@@ -18,7 +19,9 @@ import json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_DIR = os.path.join(os.path.expanduser("~"), ".claude", "quiet-mode", "state")
-MAX_LINES, MAX_BLOCKS, WINDOW_S = 1, 2, 600
+MAX_BULLETS, MAX_CHARS, MAX_BLOCKS, WINDOW_S = 5, 200, 2, 600
+BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+\S")
+LINK = re.compile(r"\]\([^)]*\)|https?://\S+")                                    # a link's address is not text the owner reads
 TOGGLE = re.compile(r"\bqui?e?te?\s+mode\s*(?:is\s+)?(on|off)\b", re.I)          # quiet / quite mode on|off
 ASKED = re.compile(r"\b(list|table|explain|details?|full|show me|step by step|elaborate|why not)\b", re.I)
 
@@ -66,12 +69,14 @@ def turn(path):
 
 def refusal(final, prompt, on, n_updates=0):
     if not on or ASKED.search(prompt or ""): return ""
-    n = len([l for l in (final or "").splitlines() if l.strip()])
-    if n <= MAX_LINES: return ""
+    lines = [l for l in (final or "").splitlines() if l.strip()]
+    n = len(lines)
+    if n <= 1: return ""
+    if n <= MAX_BULLETS and all(BULLET.match(l) and len(LINK.sub("]", l)) <= MAX_CHARS for l in lines): return ""
     extra = f" This turn also sent {n_updates} status update(s) before the answer; quiet mode wants none unless asked." if n_updates else ""
     return (f"quiet_mode: quiet mode is ON (owner Sun Dec 6 2026: \"answer in max1 line\", \"do not POLLUT this chat with your robotic updates "
-            f"unless asked\") and this reply has {n} lines; the limit is {MAX_LINES}. Reply again in ONE line: only what changed or what the owner "
-            f"must decide (a decision goes on AskUserQuestion buttons, never in text).{extra}")
+            f"unless asked\") and this reply has {n} lines. Reply again in one line, or in up to {MAX_BULLETS} bullets of at most {MAX_CHARS} characters, one fact each "
+            f"and nothing around them (owner Thu Dec 24 2026: \"Up to 5 bullets\"): only what changed or what the owner must decide (a decision goes on AskUserQuestion buttons, never in text).{extra}")
 
 
 def stop(data):
@@ -95,9 +100,8 @@ def prompt_hook(data):
     t = toggle_from(p)
     if t: set_state(cwd, t == "on", p)
     if is_on(cwd):
-        note = ("Quiet mode is ON for this project (owner: \"do not POLLUT this chat with your robotic updates unless asked; answer in max1 "
-                "line\"). Send no mid-turn status updates unless the owner asked for them; the final reply is one line: only what changed or "
-                "what the owner must decide. Decisions go on AskUserQuestion buttons. The owner turns it off with \"quiet mode off\".")
+        note = ("Quiet mode is ON for this project (owner: \"do not POLLUT this chat with your robotic updates unless asked\"). Send no mid-turn status updates unless the owner asked for them; the final reply is one line, or up to 5 short bullets with "
+                "one fact each: only what changed or what the owner must decide. Decisions go on AskUserQuestion buttons. The owner turns it off with \"quiet mode off\".")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}}))
     elif t == "off":
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "Quiet mode is OFF for this project (owner)."}}))
@@ -124,6 +128,10 @@ def selftest():
     cases.append(("a 4-line reply is refused while on", stop({"cwd": cwd, "transcript_path": tr}), 2))
     write("check the deadlines page", ["Page updated, version 1796613746-f983."])
     cases.append(("a 1-line reply passes", stop({"cwd": cwd, "transcript_path": tr}), 0))
+    write("check the deadlines page", ["- Page updated.\n- [The commit](https://github.com/" + "x" * 300 + ")\n- You: rent the box by Mon Dec 28."])
+    cases.append(("3 short bullets pass, a long link address does not count", stop({"cwd": cwd, "transcript_path": tr}), 0))
+    cases.append(("6 bullets are refused", bool(refusal("\n".join(["- one fact"] * 6), "check", True)), True))
+    cases.append(("a bullet that is a paragraph is refused", bool(refusal("- one fact\n- " + "word " * 60, "check", True)), True))
     write("explain the Step 4 changes in a table", [long_reply])
     cases.append(("the owner asked to explain: a long reply passes", stop({"cwd": cwd, "transcript_path": tr}), 0))
     write("check", [long_reply])
