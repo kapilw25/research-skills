@@ -1,6 +1,6 @@
 ---
 name: accept-reject-papers
-description: Find the 5 accepted and 5 rejected papers closest to a project's paper at a venue with public reviews (NeurIPS 2026 Evaluations and Datasets by default, plus all of ICLR 2026, orals, posters and rejects in every area, where every rejection is public), with their review scores and OpenReview links, for any project (SwiPO, Hospital Bench, FactorJEPA, an RL environment). A script ranks the public lists against the paper's title, abstract and topics; Claude reads the abstracts and picks; the script then refuses an invented id, a wrong title, a pick on the wrong side, or an accepted pick the venue's own site does not confirm. The reviews and meta-reviews are then read as a lesson list for the draft. Use when the owner asks for accepted and rejected papers, meta-reviews, "why was a paper like ours rejected", NeurIPS D&B or E&D examples, or calibration with rejections, and before judging a benchmark paper.
+description: Find the 5 accepted and 5 rejected papers closest to a project's paper at a venue with public reviews (NeurIPS 2026 Evaluations and Datasets by default, plus all of ICLR 2026, orals, posters and rejects in every area, where every rejection is public), with their review scores and OpenReview links, for any project (SwiPO, Hospital Bench, FactorJEPA, an RL environment). A fresh paper-finder agent that knows nothing of the conversation ranks the public lists against the paper, reads the abstracts and picks per group; a second fresh agent, the relevance-auditor, tries to show that each pick is not relevant without seeing the finder's reasons; a script refuses an invented id, a wrong title, a pick on the wrong side, an accepted pick the venue's own site does not confirm, and a list that was not audited. The reviews and meta-reviews are then read as a lesson list for the draft. Use when the owner asks for accepted and rejected papers, meta-reviews, "why was a paper like ours rejected", NeurIPS D&B or E&D examples, or calibration with rejections, and before judging a benchmark paper.
 argument-hint: <paper.pdf or .tex> [source ...]
 ---
 
@@ -14,8 +14,10 @@ It holds only the method; a project's picks stay in that project.
 ```text
 overleaf/official_review/                      our own reviews (sync-official-review)
 overleaf/official_review/other_papers/         other people's papers, one set for ALL open submissions of the project
-    accept_reject.json                         the picks (Step 2)
+    accept_reject.json                         the picks (Step 2, paper-finder agent)
+    accept_reject_audit.json                   relevant or not, per pick (Step 3, relevance-auditor agent)
     accept_reject.md                           the readable list (written by Step 3)
+    TODOs.md                                   what the reviews teach, as task rows with dots and pictures (Step 5)
     <n>_<stage>/accept/  <n>_<stage>/reject/   each paper's PDF and its reviews as .md (Step 4); plain accept/ and reject/ without groups
 ```
 
@@ -62,7 +64,28 @@ Two traps:
 - Another venue's reviews do not know the target venue's scope. For the target's own bar use
   [venue-judge-kit](../venue-judge-kit/SKILL.md) (its accepted papers and its call) next to this skill.
 
-## Step 1: rank
+## Who does what (owner, Thu Dec 24 2026: a fresh agent finds, an audit agent asks if the finds are not relevant)
+
+| Step | Who | Sees | Never sees |
+|---|---|---|---|
+| 1, 2 find and pick | `paper-finder`, a new agent per project | our paper, the group names, the public lists | the chat, earlier picks, our reviews |
+| 3 audit | `relevance-auditor`, a new agent per run | our paper, title and abstract of every pick, random papers mixed in | the finder's reasons, sides, scores, decisions |
+| 3 check | the script | the lists, the venue's site, both files | nothing is hidden |
+| 4, 5 fetch and learn | the session | everything | |
+
+- The session names the groups and starts both agents; it never picks a paper itself. A session that has worked on the paper for days finds what it expects.
+- Never fork: a fork inherits the whole chat. Start each agent by its name with only the inputs its file lists, and never add an opinion or an earlier list.
+- The finder never audits its own picks, and a second audit is a new agent.
+
+Brief for the finder (fill the brackets, add nothing):
+
+> Paper: [path]. Groups: [name: one line], ... Script: [this skill's folder]/find_papers.py. Write the picks to [path]/accept_reject.json. Scratch folder: [path].
+
+Brief for the auditor:
+
+> Our paper: [path]. Input: [scratch]/audit_input.json. Write the verdicts to [path]/accept_reject_audit.json.
+
+## Step 1: rank (the paper-finder runs it)
 
 ```bash
 S=<this skill's folder>/find_papers.py
@@ -74,7 +97,7 @@ python3 -I $S rank --paper <draft>/0_main.pdf --out <scratch folder> \
 Give 3 to 6 facets: topic, method, evaluation style, the finding, the paper type (audit, benchmark, dataset). One facet alone returns
 near copies of one word. A new venue or year is one entry in `sources.json`.
 
-## Step 2: read and pick
+## Step 2: read and pick (the paper-finder)
 
 The rank is word overlap, not judgment. Read the abstracts in `shortlist.json` (at least the top 15 of each side) and pick 5 and 5:
 
@@ -110,11 +133,26 @@ controlled training interventions). Name them in `groups`, in the paper's order,
 - **Fill every empty side.** Rank again with facets for that stage alone, then pick. The check prints "None yet: a gap to fill" where a side is empty.
 - **`open_first`:** mark one rejected paper per group, the closest, so the owner's first pages teach something about every stage.
 
-## Step 3: check
+## Step 3: audit, then check
 
 ```bash
-python3 -I $S check overleaf/official_review/other_papers/accept_reject.json     # exit 1 on any wrong pick; writes accept_reject.md
+python3 -I $S blind overleaf/official_review/other_papers/accept_reject.json --paper <draft>/0_main.pdf --out <scratch folder>
+# now a fresh relevance-auditor agent reads the draft and audit_input.json, and writes accept_reject_audit.json
+python3 -I $S check overleaf/official_review/other_papers/accept_reject.json --paper <draft>/0_main.pdf     # exit 1 on any wrong or irrelevant pick
 ```
+
+What the check does with the audit:
+
+| Audit says | Check |
+|---|---|
+| `yes` or `partly` | passes; the list shows 🟢 or 🟡 |
+| `no` | refused: drop the pick, or a new finder replaces it and a new auditor judges the new list |
+| the wrong group | refused until the pick (and its saved pages) moves to the group the auditor named |
+| a random paper is relevant | the whole audit is void: start a new auditor |
+| a quote that is not in the abstract or not in our paper | refused |
+| a pick without a verdict | refused |
+
+Leave out `--paper` on later runs when the draft has changed; the quotes from our paper were checked when the audit was made.
 
 The list says per paper if its page is ✅ saved (its title is in a file of `accept/`, `reject/` or `reviews/`), ⭐ to open first, or ⬜ still to
 open. Run the check again after new pages arrive.
@@ -159,6 +197,9 @@ Quote, never paraphrase from memory. No review text on disk means no row.
 | # | What the meta-review said (quote, paper) | Decided the outcome? | Is it true of our draft? | Fix |
 |---|---|---|---|---|
 
+Two forms: this table for a quick answer, or, as in SwiPO, a `TODOs.md` in the same folder with live dots and one picture per section, made by
+[sync-official-review](../sync-official-review/SKILL.md) with a second profile (rows L1 and up, `todo.file` set to this folder's TODOs.md).
+
 Start with the points that appear in two or more rejections. Then check that the accepted papers really did better on the same point; a
 weakness that accepted papers share is not why the others failed. Report the table; the owner picks what to change.
 
@@ -168,7 +209,7 @@ weakness that accepted papers share is not why the others failed. Report the tab
   decisions, no review text. The repository states no licence, so its files stay in the local cache and are never committed.
 - Accepted picks are confirmed on the venue's own site (neurips.cc, iclr.cc). A rejection rests on Paper Copilot plus the paper's absence
   from that site until someone opens its OpenReview page.
-- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 15 cases, and 15 in `get_reviews.py`
+- Requirements: Python 3 (standard library only), `pdftotext` for a PDF draft, network access. `--selftest` runs 25 cases, and 15 in `get_reviews.py`
   against a pretend server. The first run downloads about
   200 MB of lists.
 

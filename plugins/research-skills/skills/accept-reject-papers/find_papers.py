@@ -4,9 +4,12 @@
   sources                                  the venues it knows, how many papers are public on each side, who can see the reviews
   rank  --paper P --facet F [--facet F]    shortlist per side (accept, reject) and per source, best match first; writes shortlist.json
         [--source S ...] [--top 25] [--out DIR] [--refresh]
+  blind accept_reject.json --out DIR       audit_input.json for the relevance auditor: title, abstract and group of every pick, mixed with
+                                           random papers, without the picker's reasons, sides or scores
   check accept_reject.json                 refuses a pick that is not in the list, sits on the wrong side, is not confirmed by the venue's
-                                           own site, is there twice, has no reason, or (when the file names groups) no group; writes
-                                           accept_reject.md next to it, group by group, and marks the pages already saved
+                                           own site, is there twice, has no reason, or (when the file names groups) no group, and a list whose
+                                           accept_reject_audit.json is missing, calls a pick not relevant, passes a random paper, or quotes words
+                                           no abstract holds; writes accept_reject.md next to it, group by group, and marks the pages already saved
   --selftest
 Lists are Paper Copilot's public copies of OpenReview (github.com/papercopilot/paperlists), kept in ~/.cache/accept-reject-papers for 30 days.
 Accepted picks are checked against the venue's own site. OpenReview itself asks for a human check, so this script never calls it.
@@ -14,9 +17,11 @@ Standard library only; needs pdftotext when --paper is a PDF.
 """
 import argparse
 import collections
+import hashlib
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -173,18 +178,66 @@ def problems(picks, lists, official):
     return bad
 
 
+def flat(t):
+    """letters and digits only, so a quote matches across line breaks, hyphens and curly quotes"""
+    return re.sub(r"[^a-z0-9]", "", (t or "").lower())
+
+
+def full_text(path):
+    p = Path(path)
+    return subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True, check=True).stdout if p.suffix == ".pdf" else p.read_text(errors="replace")
+
+
+def blind(picks, lists, per_group=1):
+    """what the relevance auditor may see: every pick plus random papers, shuffled, with no reason, side, score or decision"""
+    groups = picks.get("groups") or [""]
+    chosen = [p for side in ("accept", "reject") for p in picks[side]]
+    rng = random.Random(" ".join(sorted(p["id"] for p in chosen)))       # the same list always gives the same papers
+    pool = {x["id"]: x for sid in sorted(lists) for side in ("accept", "reject") for x in lists[sid][side]}
+    rows = [{"id": p["id"], "title": pool[p["id"]]["title"], "abstract": pool[p["id"]].get("abstract") or "", "group": p.get("group") or ""} for p in chosen]
+    far = sorted(set(pool) - {p["id"] for p in chosen})
+    need = max(2, per_group * len(groups))
+    for n, i in enumerate(rng.sample(far, min(need, len(far)))):
+        rows.append({"id": i, "title": pool[i]["title"], "abstract": pool[i].get("abstract") or "", "group": groups[n % len(groups)]})
+    rng.shuffle(rows)
+    return rows
+
+
+def audit_problems(picks, audit, lists, draft=None):
+    """what is wrong with the audit: every pick judged relevant with words its abstract holds, every random paper judged not relevant"""
+    bad, ids = [], {p["id"]: p.get("group") for side in ("accept", "reject") for p in picks.get(side) or []}
+    abstract = {x["id"]: x.get("abstract") or "" for s in lists for side in lists[s] for x in lists[s][side]}
+    V = {}
+    for v in audit.get("verdicts") or []:
+        if v.get("id") in V: bad.append(f"audit {v.get('id')}: judged twice")
+        V[v.get("id")] = v
+    for i in sorted(set(ids) - set(V)): bad.append(f"audit {i}: this pick was never audited")
+    others = [v for i, v in V.items() if i not in ids]
+    if len(others) < 2: bad.append("audit: fewer than 2 random papers were judged, so a careless yes would not show")
+    for v in others:
+        if v.get("relevant") != "no": bad.append(f"audit {v.get('id')}: a random paper was called {v.get('relevant')!r}; run a new auditor")
+    for i in sorted(set(ids) & set(V)):
+        v = V[i]
+        if v.get("relevant") not in ("yes", "partly", "no"): bad.append(f"audit {i}: verdict must be yes, partly or no"); continue
+        if v["relevant"] == "no": bad.append(f"audit {i}: not relevant to our paper: {v.get('difference')}"); continue
+        if v.get("group_fits") is not True and v.get("better_group") != ids[i]: bad.append(f"audit {i}: belongs to another group: {v.get('better_group')}")
+        if len((v.get("their_quote") or "").split()) < 4 or flat(v.get("their_quote")) not in flat(abstract.get(i)): bad.append(f"audit {i}: the quote is not in the paper's abstract")
+        if draft is not None and (len((v.get("our_quote") or "").split()) < 4 or flat(v.get("our_quote")) not in flat(draft)): bad.append(f"audit {i}: the quote is not in our paper")
+    return bad
+
+
 def saved_pages(folder):
     """the text of every review page already saved beside the list"""
     return [norm(x.read_text(errors="replace")[:4000]) for x in sorted(folder.rglob("*.md")) if x.parent.name in ("accept", "reject", "reviews")]
 
 
-def page(picks, saved):
+def page(picks, saved, verdicts=None):
     """the readable list: one table per side, or group by group when the file names groups; a side with no paper is said, not hidden"""
-    L = []
+    L, seal = [], {"yes": "🟢 relevant", "partly": "🟡 partly"}
     def state(p): return "✅ saved" if any(norm(p["title"]) in s for s in saved) else "⭐ open first" if p.get("open_first") else "⬜ to open"
     def table(rows):
-        L.extend(["<!-- joined-words: off --> <!-- why: paper titles are quoted word for word -->", "| # | Paper | Venue | Scores | Why it is close | Page |", "|---|---|---|---|---|---|"])
-        for n, p in rows: L.append(f"| {n} | [{p['title'].replace('|', '/')}]({link(p)}) | {sources()[p['source']]['label']}, {p['status']} | {p['ratings']} | {p['why']} | {state(p)} |")
+        L.extend(["<!-- joined-words: off --> <!-- why: paper titles are quoted word for word -->", "| # | Paper | Venue | Scores | Why it is close | Audit | Page |", "|---|---|---|---|---|---|---|"])
+        for n, p in rows: L.append(f"| {n} | [{p['title'].replace('|', '/')}]({link(p)}) | {sources()[p['source']]['label']}, {p['status']} | {p['ratings']} | {p['why']} | {seal.get((verdicts or {}).get(p['id']), '⬜ none')} | {state(p)} |")
         L.append("")
     num = {side: list(enumerate(picks[side], 1)) for side in ("accept", "reject")}
     if picks.get("groups"):
@@ -210,21 +263,41 @@ def official_of(sid, refresh):
     return out
 
 
-def cmd_check(a):
+def load_picks(a):
     f = Path(a.picks); picks = json.loads(f.read_text())
     ids = {p.get("source") for s in ("accept", "reject") for p in picks.get(s) or []} & set(sources())
-    lists = {s: papers(s, a.refresh) for s in ids}; official = {s: official_of(s, a.refresh) for s in ids}
-    bad = problems(picks, lists, official)
+    lists = {s: papers(s, a.refresh) for s in ids}
+    return f, picks, lists, problems(picks, lists, {s: official_of(s, a.refresh) for s in ids})
+
+
+def cmd_blind(a):
+    f, picks, lists, bad = load_picks(a)
+    if bad: sys.exit("FAIL\n" + "\n".join("  " + b for b in bad))
+    d = Path(a.out); d.mkdir(parents=True, exist_ok=True)
+    out = {"groups": picks.get("groups") or [], "draft_sha256": hashlib.sha256(Path(a.paper).read_bytes()).hexdigest(), "papers": blind(picks, lists)}
+    (d / "audit_input.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    print(f"wrote {d / 'audit_input.json'}: {len(out['papers'])} papers to judge, random ones among them")
+
+
+def cmd_check(a):
+    f, picks, lists, bad = load_picks(a)
+    g = f.with_name(f.stem + "_audit.json"); audit = json.loads(g.read_text()) if g.exists() else None
+    if audit is None: bad.append(f"{g.name} is missing: run blind, then a fresh relevance-auditor agent")
+    else:
+        d = Path(a.paper) if a.paper else None
+        if d and hashlib.sha256(d.read_bytes()).hexdigest() != audit.get("draft_sha256"): sys.exit(f"FATAL {d} is not the file the auditor read")
+        bad += audit_problems(picks, audit, lists, full_text(d) if d else None)
     if bad: sys.exit("FAIL\n" + "\n".join("  " + b for b in bad))
     for side in ("accept", "reject"):
         for p in picks[side]:
             x = next(x for x in lists[p["source"]][side] if x["id"] == p["id"]); p["ratings"], p["status"] = scores(x), x["status"]
     L = [f"# Accepted and rejected papers closest to {picks['paper']}", "", f"Made {time.strftime('%Y-%m-%d')} by /research-skills:accept-reject-papers.", ""]
-    L += page(picks, saved_pages(f.parent))
+    L += page(picks, saved_pages(f.parent), {v["id"]: v["relevant"] for v in audit["verdicts"]})
     L += ["Accepted papers are confirmed on the venue's own site. A rejection is known from Paper Copilot's copy of OpenReview plus the paper's",
-          "absence from the venue's accepted list; open its link to read the decision, the reviews and the meta-review."]
+          "absence from the venue's accepted list; open its link to read the decision, the reviews and the meta-review. Audit: a fresh agent that",
+          "saw neither our reasons nor the decisions compared every abstract with our paper, with random papers mixed in as a control."]
     f.with_suffix(".md").write_text("\n".join(L) + "\n"); f.write_text(json.dumps(picks, indent=1, ensure_ascii=False) + "\n")
-    print(f"PASS: {len(picks['accept'])} accepted (all on the venue's own site), {len(picks['reject'])} rejected (none on it); wrote {f.with_suffix('.md')}")
+    print(f"PASS: {len(picks['accept'])} accepted (all on the venue's own site), {len(picks['reject'])} rejected (none on it), every pick audited; wrote {f.with_suffix('.md')}")
 
 
 def selftest():
@@ -251,6 +324,19 @@ def selftest():
     shown = {**g("Data"), **{s: [{**p, "ratings": "4", "status": "x", "open_first": True, "source": "iclr-db-2026"} for p in g("Data")[s]] for s in ("accept", "reject")}}
     text = "\n".join(page(shown, [norm("Activity " + acc[0]["title"])]))
     c += [("the list shows each group, its gaps and the saved pages", text.count("None yet") == 2 and text.count("✅ saved") == 1 and text.count("⭐ open first") == 1)]
+    A = lambda i, r, q="llm safety judge refusal policy", **k: {"id": i, "relevant": r, "their_quote": q, "our_quote": "we test refusal under contracts", "group_fits": True, **k}
+    good = [A("a1", "yes"), A("r1", "partly", "system prompt conflict instruction"), A("a2", "no"), A("r2", "no")]
+    aud = lambda v: audit_problems(base, {"verdicts": v}, lists, "Here we test refusal under con-\ntracts.")
+    seen = blind(base, lists)
+    c += [("a full audit passes", aud(good) == []), ("a pick nobody audited is refused", bool(aud(good[1:]))),
+          ("a pick called not relevant is refused", bool(aud([A("a1", "no"), *good[1:]]))),
+          ("a random paper called relevant voids the audit", bool(aud([*good[:3], A("r2", "yes", "assay affinity")]))),
+          ("an audit without random papers is refused", bool(aud(good[:2]))),
+          ("a quote the abstract lacks is refused", bool(aud([A("a1", "yes", "a sentence nobody ever wrote"), *good[1:]]))),
+          ("a quote our paper lacks is refused", bool(aud([A("a1", "yes", our_quote="words that are not there"), *good[1:]]))),
+          ("a pick in the wrong group is refused", bool(aud([A("a1", "yes", group_fits=False, better_group="Data"), *good[1:]]))),
+          ("a pick moved to the auditor's group passes", aud([A("a1", "yes", group_fits=False, better_group=base["accept"][0].get("group")), *good[1:]]) == []),
+          ("the auditor sees no reason, side, score or decision", {k for r in seen for k in r} == {"id", "title", "abstract", "group"} and len(seen) == 4 and seen == blind(base, lists))]
     db, other = {"match": {"area": ["data"]}}, {"match": {}, "match_not": {"area": ["data"]}}
     rows = [{"area": "data"}, {"area": "safety"}, {"area": None}]
     c.append(("two sources split one list with no paper in both and none lost", [(belongs(x, db), belongs(x, other)) for x in rows] == [(True, False), (False, True), (False, True)]))
@@ -269,6 +355,8 @@ if __name__ == "__main__":
     r = sub.add_parser("rank"); r.set_defaults(fn=cmd_rank)
     r.add_argument("--paper", required=True); r.add_argument("--facet", action="append", required=True); r.add_argument("--source", action="append", choices=list(sources()))
     r.add_argument("--top", type=int, default=25); r.add_argument("--out", default=".")
+    b = sub.add_parser("blind"); b.set_defaults(fn=cmd_blind); b.add_argument("picks"); b.add_argument("--paper", required=True); b.add_argument("--out", default=".")
     k = sub.add_parser("check"); k.set_defaults(fn=cmd_check); k.add_argument("picks")
-    for q in (s, r, k): q.add_argument("--refresh", action="store_true", help="download the lists again")
+    k.add_argument("--paper", help="the draft the auditor read: also checks its quotes from our paper")
+    for q in (s, r, b, k): q.add_argument("--refresh", action="store_true", help="download the lists again")
     a = ap.parse_args(); a.fn(a)
