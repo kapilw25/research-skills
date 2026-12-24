@@ -1,0 +1,273 @@
+{
+ "_what": "Why reviewers reject a dataset or benchmark paper, as 13 reasons, each tied to the rows of checklist.md that test it. print_reject_table.py prints this list on every call of the skill with a verdict per reason. A project may keep its own wording in a file named by the profile key reject_reasons.",
+ "sources": {
+  "CALL": "the target conference's own call for papers, author guidelines and reviewer guidelines, read at run time (profile conferences.<name>.sources)",
+  "S4": "https://neurips.cc/Conferences/2023/DatasetsAndBenchmarks/ReviewGuidelines",
+  "S7": "https://eccv.ecva.net/Conferences/2026/AuthorContributionTypes",
+  "S10": "https://arxiv.org/abs/2411.12990",
+  "S11": "https://arxiv.org/abs/2507.02825",
+  "S12": "https://arxiv.org/abs/2310.18018",
+  "S13": "https://iclr.cc/virtual/2026/poster/10012112",
+  "S16": "https://neurips.cc/Conferences/2026/EvaluationsDatasetsReviewerGuidelines"
+ },
+ "reasons": [
+  {
+   "id": "J01",
+   "emoji": "🚪",
+   "reason": "Breaks a submission rule (pages, template, anonymity, or it cannot be reviewed)",
+   "plain": "pages, template, anonymity, links, draft not reviewable",
+   "rows": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08"
+   ],
+   "src": [
+    "CALL"
+   ],
+   "next_step": "State the missing facts and fix any page, template or anonymity breach."
+  },
+  {
+   "id": "J02",
+   "emoji": "🧭",
+   "reason": "No clear reason for another benchmark",
+   "plain": "no clear gap against the closest benchmarks",
+   "rows": [
+    "C01",
+    "C02",
+    "C04"
+   ],
+   "src": [
+    "CALL",
+    "S7"
+   ],
+   "next_step": "Name the gap and compare with the closest benchmarks in one table."
+  },
+  {
+   "id": "J03",
+   "emoji": "📣",
+   "reason": "Claims are bigger than the results shown",
+   "plain": "title or abstract covers more than was run",
+   "rows": [
+    "C03",
+    "C05",
+    "E05",
+    "W01"
+   ],
+   "src": [
+    "CALL",
+    "S10"
+   ],
+   "next_step": "Claim only what was run, or add the results the claims need."
+  },
+  {
+   "id": "J04",
+   "emoji": "🧪",
+   "reason": "The cause the paper names is never tested",
+   "plain": "no ablation or control removes the claimed cause",
+   "rows": [
+    "B01",
+    "E04"
+   ],
+   "src": [
+    "S10",
+    "S11"
+   ],
+   "next_step": "Run a test that removes or restates the named cause, and report it."
+  },
+  {
+   "id": "J05",
+   "emoji": "📏",
+   "reason": "No floor and no ceiling to compare scores with",
+   "plain": "no do-nothing, random, oracle or human line",
+   "rows": [
+    "B03",
+    "B04"
+   ],
+   "src": [
+    "S10",
+    "S11"
+   ],
+   "next_step": "Add do-nothing, random, scripted-oracle and human lines beside the model scores."
+  },
+  {
+   "id": "J06",
+   "emoji": "⚖️",
+   "reason": "The grader could pass a wrong answer",
+   "plain": "a wrong answer can pass, or checks never fire",
+   "rows": [
+    "B05",
+    "B06"
+   ],
+   "src": [
+    "S11"
+   ],
+   "next_step": "Have a person check a sample of grader verdicts and report the agreement."
+  },
+  {
+   "id": "J07",
+   "emoji": "🔢",
+   "reason": "Too few runs to trust a score",
+   "plain": "one run per cell, no interval, too small",
+   "rows": [
+    "B02",
+    "E02"
+   ],
+   "src": [
+    "S10",
+    "S13"
+   ],
+   "next_step": "Run at least three runs per cell and report the range."
+  },
+  {
+   "id": "J08",
+   "emoji": "🤖",
+   "reason": "Models are weak or not run the same way",
+   "plain": "strongest models missing, or settings differ per model",
+   "rows": [
+    "E01",
+    "E03"
+   ],
+   "src": [
+    "S10"
+   ],
+   "next_step": "Use one protocol, dated model names, top settings and one open model."
+  },
+  {
+   "id": "J09",
+   "emoji": "🕵️",
+   "reason": "The test could have leaked, or was tuned on the scored models",
+   "plain": "test states public, or tuned on the scored models",
+   "rows": [
+    "B07"
+   ],
+   "src": [
+    "S10",
+    "S12"
+   ],
+   "next_step": "Freeze versions without the scored models and add hidden test states."
+  },
+  {
+   "id": "J10",
+   "emoji": "🏗️",
+   "reason": "How the benchmark was built is unclear",
+   "plain": "construction and quality control not documented",
+   "rows": [
+    "B08"
+   ],
+   "src": [
+    "S4",
+    "S16"
+   ],
+   "next_step": "Document how each task was built and checked."
+  },
+  {
+   "id": "J11",
+   "emoji": "📦",
+   "reason": "The release is promised, not delivered",
+   "plain": "no link, license, docs, rerun code or upkeep",
+   "rows": [
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05"
+   ],
+   "src": [
+    "S4",
+    "CALL",
+    "S16"
+   ],
+   "next_step": "Give reviewers a working link with data, code, licenses and an upkeep plan."
+  },
+  {
+   "id": "J12",
+   "emoji": "🙈",
+   "reason": "Limits or harms are hidden",
+   "plain": "limits, impact, people or assets not stated",
+   "rows": [
+    "X01",
+    "X02",
+    "X03",
+    "X04"
+   ],
+   "src": [
+    "CALL"
+   ],
+   "next_step": "State limits, impact, people and asset use plainly."
+  },
+  {
+   "id": "J13",
+   "emoji": "✍️",
+   "reason": "The paper is unfinished or hard to read",
+   "plain": "draft marks, tiny tables, mixed terms, pages disagree",
+   "rows": [
+    "L01",
+    "L02",
+    "L03",
+    "L04",
+    "L05",
+    "W02",
+    "W03",
+    "W04",
+    "W05"
+   ],
+   "src": [
+    "CALL"
+   ],
+   "next_step": "Clear draft notes, enlarge small tables, fix contradictions, use one term per thing."
+  }
+ ],
+ "row_words": {
+  "D01": "main text runs past the page limit",
+  "D02": "wrong template or shrunk fonts",
+  "D03": "a statement the call requires is missing",
+  "D04": "author identity is visible",
+  "D05": "links bring in outside content",
+  "D06": "supplement unreadable or identifying",
+  "D07": "key facts are missing, so it cannot be reviewed",
+  "D08": "broken or invented references",
+  "L01": "figure and table text is too small",
+  "L02": "captions do not say what to see",
+  "L03": "tables lack counts, units or best marks",
+  "L04": "tables overflow or sit far from their text",
+  "L05": "meaning is carried by colour alone",
+  "C01": "it is unclear what is contributed",
+  "C02": "no gap against the closest benchmarks",
+  "C03": "claims have no number behind them",
+  "C04": "the new idea is not separated from decoration",
+  "C05": "claims cover more than was tested",
+  "B01": "tasks are not shown to measure the named skill",
+  "B02": "too small to tell models apart",
+  "B03": "no spread, floor or ceiling is given",
+  "B04": "no do-nothing, random, oracle or human line",
+  "B05": "the score is not clearly defined",
+  "B06": "the grader may pass wrong answers",
+  "B07": "test states are public or were tuned on the scored models",
+  "B08": "how tasks were built and checked is not documented",
+  "E01": "the strongest or open models are missing",
+  "E02": "one run per cell and no ranges",
+  "E03": "settings differ between models",
+  "E04": "scores come with no explanation",
+  "E05": "headline claims have no result yet",
+  "R01": "no public link yet",
+  "R02": "asset licenses are unconfirmed",
+  "R03": "intended use is not documented",
+  "R04": "code to rerun the results is not available",
+  "R05": "no hosting or upkeep plan",
+  "X01": "limits are not stated",
+  "X02": "impact and misuse are not discussed",
+  "X03": "no statement on people or personal data",
+  "X04": "used assets are not cited",
+  "W01": "the abstract has no result number",
+  "W02": "one word is used for two things",
+  "W03": "related work is only a list",
+  "W04": "draft notes and typos remain",
+  "W05": "the writing shows machine-text habits"
+ },
+ "_table": "Printed table has 3 columns in plain words: reject reason, does it apply (with what the reviewer saw), next step to resolve it. No checklist codes appear in it. A review may carry its own next steps: {\"next\": {\"J05\": \"...\"}} in the checklist file."
+}
