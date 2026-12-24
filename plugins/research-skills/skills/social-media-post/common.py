@@ -10,11 +10,13 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 PST = ZoneInfo("America/Los_Angeles")
-KEYS = {"rotation", "start_date", "post_time", "post_route", "posts_log", "banned_words", "no_dollar", "notes"}
+KEYS = {"rotation", "start_date", "post_time", "post_route", "posts_log", "banned_words", "no_dollar", "notes", "refs_dir"}
 ROT_KEYS = {"project", "session", "repo_dir", "facts_dir", "links"}
 DEFAULTS = {"rotation": [], "start_date": "", "post_time": "13:00", "post_route": "manual", "posts_log": "social-media/x_daily/posts_log.json",
-            "banned_words": [], "no_dollar": False, "notes": ""}
-FACT_KEYS = {"project", "date", "image", "image_source", "hook", "hook_box", "beats", "takeaway", "takeaway_box", "cta", "post", "reply", "numbers", "last_24h"}
+            "banned_words": [], "no_dollar": False, "notes": "", "refs_dir": ""}
+FACT_KEYS = {"project", "date", "film", "hook", "cta", "post", "reply", "numbers", "last_24h"}
+FILM_KEYS = {"src", "source", "crop", "drop_still", "speed", "start", "end", "label"}
+LENGTH = (15.0, 59.5)   # the 6 reference videos: the single shots run 19 to 110 s; the owner's own upper limit is 59 s
 
 URL = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|org|io|ai|dev|net|edu|co|me|app|xyz|github\.io)\b", re.I)
 HANDLE = re.compile(r"(?<![\w.])@\w{2,}")
@@ -64,43 +66,39 @@ def load_facts(path):
     if bad:
         raise SystemExit(f"{path}: unknown keys {sorted(bad)}; allowed: {sorted(FACT_KEYS)}")
     f["_dir"] = os.path.dirname(os.path.abspath(path))
-    img = f.get("image") if isinstance(f.get("image"), str) else ""
-    f["_image"] = img if os.path.isabs(img) else os.path.join(f["_dir"], img) if img else ""
+    src = (f.get("film") or {}).get("src", "") if isinstance(f.get("film"), dict) else ""
+    f["_film"] = os.path.join(f["_dir"], src) if src else ""   # an absolute src stays as it is
     return f
 
 
 def text_findings(f, prof):
     """Every rule the words of a day must meet (owner Mon Dec 21 2026, and the earlier post rules this skill carries)."""
     out = []
-    need = ["project", "date", "image", "image_source", "hook", "hook_box", "beats", "takeaway", "cta", "post", "reply", "numbers"]
+    need = ["project", "date", "film", "hook", "cta", "post", "reply", "numbers"]
     out += [f"facts: missing {k}" for k in need if k not in f]
     if out:
         return out
     w = f.get("last_24h") or {}
     if not w.get("what") or not w.get("evidence") or not w.get("time"):
-        out.append("facts: last_24h needs what changed since yesterday, its evidence (commit or file) and its time (owner Mon Dec 21 2026: 'single image animation, on the work done in last 24 hours')")
+        out.append("facts: last_24h needs what changed since yesterday, its evidence (commit or file) and its time (owner Mon Dec 21 2026: 'on the work done in last 24 hours')")
     else:
         t = datetime.fromisoformat(w["time"].replace("Z", "+00:00"))
         t = t if t.tzinfo else t.replace(tzinfo=PST)
         age = datetime.now(timezone.utc) - t
         if not timedelta(0) <= age <= timedelta(hours=24):
-            out.append(f"facts: last_24h work is {age.total_seconds() / 3600:.0f} h old; the image must show work from the last 24 hours")
-    if not isinstance(f["image"], str):
-        out.append("facts: image must be ONE image path (owner: one image, one project per video)")
-    if not os.path.exists(f["_image"]):
-        out.append(f"facts: image not found: {f['_image']}")
-    if not 3 <= len(f["beats"]) <= 6:
-        out.append(f"facts: {len(f['beats'])} beats; 3 to 6 fit 59 seconds")
-    extra = [{"box": f["takeaway_box"]}] if f.get("takeaway_box") else []
-    for i, b in enumerate([{"box": f["hook_box"], "caption": f["hook"]}] + list(f["beats"]) + extra):
-        x0, y0, x1, y1 = b.get("box", [0, 0, 0, 0])
-        if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
-            out.append(f"facts: box {i} must be [x0, y0, x1, y1] as fractions of the image, x0 < x1, y0 < y1")
+            out.append(f"facts: last_24h work is {age.total_seconds() / 3600:.0f} h old; the video must show work from the last 24 hours")
+    film = f["film"]
+    if not isinstance(film, dict) or not {"src", "source", "label"} <= set(film) or set(film) - FILM_KEYS:
+        return out + [f"facts: film must be ONE film with src, source and label (and may have {sorted(FILM_KEYS - {'src', 'source', 'label'})}); "
+                      "a still picture with boxes to zoom to is no longer a video (owner Wed Dec 23 2026)"]
+    if not os.path.isfile(f["_film"]):
+        out.append(f"facts: film not found: {f['_film']}")
+    if film.get("speed", 1) != 1 and not re.search(r"speed|x faster", film["label"], re.I):
+        out.append(f"film.label: the film runs {film['speed']} times faster and the label does not say so")
+    if film.get("drop_still") and "pause" not in film["label"].lower():
+        out.append("film.label: still frames were taken out and the label does not say the pauses are removed")
     if len(f["hook"]) > 70:
         out.append(f"hook: {len(f['hook'])} characters; at most 70 so it reads in the first 3 seconds")
-    for i, b in enumerate(f["beats"]):
-        if len(b.get("caption", "")) > 90:
-            out.append(f"beat {i + 1}: caption over 90 characters")
     post, reply = f["post"], f["reply"]
     if len(post) > 280:
         out.append(f"post: {len(post)} characters, X allows 280")
@@ -121,7 +119,7 @@ def text_findings(f, prof):
         out.append("cta: the reply must carry the end command so a viewer can copy it")
     if not f["cta"].get("why"):
         out.append("cta: no 'why' line (what running it gives the viewer)")
-    words = " ".join([f["hook"], f["takeaway"], post] + [b.get("caption", "") for b in f["beats"]] + [f["cta"].get("why", "")])
+    words = " ".join([f["hook"], film["label"], post, f["cta"].get("why", "")])
     for w in prof.get("banned_words", []):
         if re.search(r"\b" + re.escape(w) + r"\b", words + " " + reply, re.I):
             out.append(f"words: banned word {w!r} (project profile)")

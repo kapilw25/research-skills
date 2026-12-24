@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """x_post_gate.py: PreToolUse gate. Claude in Chrome may act (click, type, upload, open a page) only after the owner approved today's
 video on a button: the question names the video's first 8 sha256 characters ("Post video 6f13b98a to X now?") and the answer starts with
-"Post it". The approval holds 60 minutes and only for the file check_image_video.py last passed (latest_video.json); a rebuilt video has
+"Post it". The approval holds 60 minutes and only for the file check_video.py last passed (latest_video.json); a rebuilt video has
 a new fingerprint and needs a new tap. Reading a page (tab list, page text, find, console) stays allowed.
 
 Owner, Mon Dec 21 2026: "HARD CONStRAINT: send NOTIFICATION on my phone and I must manually APPROVE the video before posting". Active only
@@ -84,7 +84,7 @@ def verdict(tool, root, transcript, now):
     if prof.get("post_route") != "chrome": return None
     latest = os.path.join(root, os.path.dirname(prof["posts_log"]), "latest_video.json")
     if not os.path.exists(latest):
-        return "REFUSED by x_post_gate: no video has passed check_image_video.py, so nothing can be posted."
+        return "REFUSED by x_post_gate: no video has passed check_video.py, so nothing can be posted."
     lv = json.load(open(latest))
     ok = [t for t, s in approvals(transcript) if s == lv["sha8"] and t and t <= now and now - t <= WINDOW]
     if ok: return None

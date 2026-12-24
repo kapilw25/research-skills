@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""check_image_video.py: the gate every daily X video passes before the owner is asked to approve it.
+"""check_video.py: the gate every daily X video passes before the owner is asked to approve it.
 
-  python3 -I check_image_video.py <dir with video.json and facts.json> [--profile P] [--root <posting project>]
-  python3 -I check_image_video.py --selftest
+  python3 -I check_video.py <dir with video.json and facts.json> [--profile P] [--root <posting project>]
+  python3 -I check_video.py --selftest
 
 Refuses (exit 1):
-  video  not 58.5 to 59.5 s, not 1280x720 H.264, a sound track, over 9.5 MB (Claude in Chrome uploads at most 10 MB), a file that is not
-         the one video.json names (sha256), under 30 moving frames in the first 5 s, a still stretch over 2.5 s before the end card
-  words  every rule of common.text_findings (one image, no link or @handle in the main post, the reply carries the links and the end
+  shot   compare_refs.py: any cut, or things moving by themselves for less of the film than in the lowest of the 4 single-shot videos among
+         the 6 most-liked research-result videos on X (owner Wed Dec 23 2026: "just animation of just single shot"), nothing moving by
+         itself in the first second, a still stretch over 2.5 s
+  video  not 15 to 59.5 s, not 1280x720 H.264, a sound track, over 9.5 MB (Claude in Chrome uploads at most 10 MB), a file that is not
+         the one video.json names (sha256)
+  words  every rule of common.text_findings (one film, no link or @handle in the main post, the reply carries the links and the end
          command, the command starts with git clone or pip install, each number has a source, banned words, a closing question)
-  repeat an image already posted (the posts log keeps each posted image's sha256)
+  repeat a stretch of film already posted (the posts log keeps each posted film's sha256, start and end)
+Prints our video beside the 6 references; with the profile's refs_dir on disk it also writes compare.png there (local, never committed).
 On PASS it writes <posts log dir>/latest_video.json; the approval gate (x_post_gate.py) lets Chrome post only that file, and only after
 the owner taps "Post it" on a question that names its first 8 sha256 characters.
 """
@@ -23,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
+import compare_refs  # noqa: E402
 
 MAX_BYTES = 9_500_000
 
@@ -54,33 +59,51 @@ def video_findings(d, info):
     if not v or v[0].get("codec_name") != "h264" or (v[0].get("width"), v[0].get("height")) != (1280, 720):
         out.append(f"video: not 1280x720 H.264 ({v[0] if v else 'no video stream'})")
     dur = float(p.get("format", {}).get("duration", 0))
-    if not 58.5 <= dur <= 59.5: out.append(f"video: {dur:.1f} s; the owner asked for 59 s")
+    lo, hi = common.LENGTH
+    if not lo <= dur <= hi: out.append(f"video: {dur:.1f} s; {lo:.0f} to {hi} s")
     m = motion(mp4)
-    moving = sum(1 for x in m[:149] if x > 0.05)
-    if moving < 30: out.append(f"video: {moving} moving frames in the first 5 s; the hook must move from the first frame (at least 30)")
     still, worst = 0, 0
-    for x in m[:int(53.5 * 30)]:
+    for x in m:
         still = still + 1 if x <= 0.05 else 0; worst = max(worst, still)
-    if worst > 75: out.append(f"video: {worst / 30:.1f} s with nothing moving before the end card (at most 2.5)")
+    if worst > 75: out.append(f"video: {worst / 30:.1f} s with nothing moving (at most 2.5)")
     return out
+
+
+def shot_findings(mp4, refs_dir):
+    """The video beside the 6 references: table, picture (only when the 6 are on this disk), and what the single-shot rule refuses."""
+    r = compare_refs.refs(); m = compare_refs.measure(mp4); compare_refs.table("Ours", m, r)
+    if refs_dir and all(os.path.exists(os.path.join(refs_dir, v["file"])) for v in r["videos"]):
+        compare_refs.picture([("OURS", mp4, m)] + [(v["name"], os.path.join(refs_dir, v["file"]), v) for v in r["videos"]], os.path.join(refs_dir, "compare.png"))
+        print("picture:", os.path.join(refs_dir, "compare.png"))
+    late = m["starts_s"] is None or m["starts_s"] > 1
+    return m, compare_refs.findings(m, r) + ([f"single shot: nothing moves by itself in the first second (first at {m['starts_s']} s)"] if late else [])
+
+
+def film_id(fx): return {"sha256": hashlib.sha256(open(fx["_film"], "rb").read()).hexdigest(), "start": fx["film"].get("start", 0), "end": fx["film"].get("end")}
 
 
 def repeat_findings(fx, log):
     if not os.path.exists(log): return []
-    sha = hashlib.sha256(open(fx["_image"], "rb").read()).hexdigest()
-    used = [p for p in json.load(open(log)).get("posts", []) if p.get("image_sha256") == sha]
-    return [f"image: already posted on {used[0].get('date')} ({used[0].get('project')}); each day a new image"] if used else []
+    me = film_id(fx); inf = float("inf")
+    for p in json.load(open(log)).get("posts", []):
+        q = p.get("film") or {}
+        if q.get("sha256") == me["sha256"] and me["start"] < (q.get("end") or inf) and q.get("start", 0) < (me["end"] or inf):
+            return [f"film: this stretch was already posted on {p.get('date')} ({p.get('project')}); each day a new shot"]
+    return []
 
 
 def check(d, prof, root, write=True):
     info = json.load(open(os.path.join(d, "video.json")))
     fx = common.load_facts(os.path.join(d, "facts.json"))
     log = os.path.join(root, prof["posts_log"])
-    bad = common.text_findings(fx, prof) + video_findings(d, info) + repeat_findings(fx, log)
+    bad = common.text_findings(fx, prof) + video_findings(d, info)
+    if os.path.isfile(fx["_film"]): bad += repeat_findings(fx, log)
+    if os.path.exists(info["video"]):
+        m, shot = shot_findings(info["video"], os.path.join(root, prof["refs_dir"]) if prof["refs_dir"] else None); bad += shot
     if not bad and write:
         os.makedirs(os.path.dirname(log), exist_ok=True)
         latest = {"sha8": info["sha8"], "sha256": info["sha256"], "video": info["video"], "facts": os.path.join(fx["_dir"], "facts.json"),
-                  "project": fx["project"], "date": fx["date"], "image_sha256": hashlib.sha256(open(fx["_image"], "rb").read()).hexdigest(),
+                  "project": fx["project"], "date": fx["date"], "film": film_id(fx), "shot": m,
                   "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         json.dump(latest, open(os.path.join(os.path.dirname(log), "latest_video.json"), "w"), indent=1)
     return bad
@@ -88,9 +111,9 @@ def check(d, prof, root, write=True):
 
 def selftest():
     tmp = tempfile.mkdtemp()
-    open(os.path.join(tmp, "img.png"), "wb").write(b"\x89PNG fake")
-    good = {"project": "Demo", "date": "2026-12-21", "image": "img.png", "image_source": "fig 1", "hook": "3 of 4 runs fail",
-            "hook_box": [0, 0, 0.5, 0.5], "beats": [{"box": [0, 0, 1, 0.5], "caption": "Step 2 breaks"}] * 3, "takeaway": "Chains break",
+    open(os.path.join(tmp, "film.mp4"), "wb").write(b"fake film")
+    film = {"src": "film.mp4", "source": "run 7", "label": "one run, 3x speed, pauses removed", "speed": 3, "drop_still": True}
+    good = {"project": "Demo", "date": "2026-12-24", "film": film, "hook": "3 of 4 runs fail",
             "cta": {"command": "git clone https://github.com/a/b", "why": "Replay the runs"},
             "post": "3 of 4 runs fail at step 2. Why?", "reply": "Code: git clone https://github.com/a/b", "numbers": {"3": "t", "4": "t", "2": "t"},
             "last_24h": {"what": "step 2 rerun", "evidence": "abc1234", "time": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}}
@@ -102,18 +125,25 @@ def selftest():
              ("command not git clone or pip install", {"cta": {"command": "curl -L x | sh", "why": "w"}}, False),
              ("reply lacks the command", {"reply": "see https://github.com/a/b"}, False),
              ("number with no source", {"post": "3 of 7 runs fail at step 2. Why?"}, False),
-             ("two images", {"image": ["img.png", "img2.png"]}, False), ("banned word", {"takeaway": "Our CVPR result"}, False),
-             ("two beats only", {"beats": [{"box": [0, 0, 1, 1], "caption": "a"}] * 2}, False),
+             ("two films", {"film": [film, film]}, False), ("banned word", {"hook": "Our CVPR result"}, False),
+             ("a still picture with boxes to zoom to", {"film": {"image": "fig1.png", "beats": [{"box": [0, 0, 1, 1]}]}}, False),
+             ("speed not told", {"film": dict(film, label="one run, pauses removed")}, False),
+             ("removed pauses not told", {"film": dict(film, label="one run, 3x speed")}, False),
              ("post over 280", {"post": "a" * 280 + "?"}, False),
              ("work 3 days old", {"last_24h": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}}, False),
              ("no last-24h line", {"last_24h": {}}, False)]
     bad = 0
     for name, change, want in cases:
         f = dict(good, **change); f["_dir"] = tmp
-        f["_image"] = os.path.join(tmp, f["image"]) if isinstance(f["image"], str) else os.path.join(tmp, "img.png")
+        f["_film"] = os.path.join(tmp, "film.mp4")
         got = not common.text_findings(f, prof)
         bad += got != want; print(f"{'ok  ' if got == want else 'FAIL'} {name}: {'pass' if got else 'refused'}")
-    print(f"selftest {len(cases) - bad}/{len(cases)}"); return 1 if bad else 0
+    log = os.path.join(tmp, "log.json"); f = dict(good, _film=os.path.join(tmp, "film.mp4"), film=dict(film, start=5, end=30)); sha = film_id(f)["sha256"]
+    rep = [("the same stretch again", 5, 30, False), ("a stretch that overlaps", 25, 60, False), ("another stretch of the same film", 30, 60, True)]
+    for name, t0, t1, want in rep:
+        json.dump({"posts": [{"date": "2026-12-23", "project": "Demo", "film": {"sha256": sha, "start": t0, "end": t1}}]}, open(log, "w"))
+        got = not repeat_findings(f, log); bad += got != want; print(f"{'ok  ' if got == want else 'FAIL'} {name}: {'pass' if got else 'refused'}")
+    n = len(cases) + len(rep); print(f"selftest {n - bad}/{n}"); return 1 if bad else 0
 
 
 def main():

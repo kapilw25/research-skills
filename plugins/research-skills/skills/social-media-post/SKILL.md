@@ -1,9 +1,9 @@
 ---
 name: social-media-post
-description: One 59-second X video a day, made from ONE image of ONE project (a figure animated by a camera that glides over it, one caption per beat) and ending on one command a viewer can run (git clone or pip install) and why. Projects take turns by a rotation in the posting project's profile; at about 12:30 PM the session of the day's project picks its image and writes the facts, the posting session builds and checks the video, buzzes the owner's phone with it and a "Post it" button, and only after that tap does Claude in Chrome post it on x.com, main post without links, links in the first reply. A gate refuses every Chrome action until the owner approves that exact video. Use on /social-media-post, when the owner asks for a daily post, an X video, a call to action, or to ping the project sessions for their day's image.
+description: One X video a day - ONE unbroken shot of ONE project's own moving output (a robot film, a generated clip, a rollout), 15 to 59 seconds, a short hook over its first seconds and one command a viewer can run (git clone or pip install) over its last. Never a camera zooming over a chart or a still picture. A gate measures every video beside the 6 most-liked research-result videos on X and refuses a cut or a film that moves less by itself than the least moving single-shot one. Projects take turns by a rotation in the posting project's profile; at about 12:30 PM the session of the day's project picks its film and writes the facts, the posting session builds and checks the video, buzzes the owner's phone with it and a "Post it" button, and only after that tap does Claude in Chrome post it on x.com, main post without links, links in the first reply. Use on /social-media-post, when the owner asks for a daily post, an X video, a single shot, a comparison with viral videos, a call to action, or to ping the project sessions for their day's film.
 ---
 
-# /social-media-post: one image, one project, one minute a day
+# /social-media-post: one shot, one project, one a day
 
 Owner, Mon Dec 21 2026: "can you move /social-media-post to /research-skills:social-media-post / also can we automate posting daily on
 x.com around 1 pm / creating 59 second [highly single image animation] but of just 1 image [do NOT add lot of projects] / also end [CTA]
@@ -13,8 +13,13 @@ NOTIFICATION on my phone and I must manually APPROVE the video before posting / 
 the comment of the same video". Button picks the same afternoon: Chrome posts it; phone buzz + button approval; rotate 3 projects; the
 project's own session picks its image.
 
-🧒 ELI5: every day one project shows one picture. A camera flies over it and stops at the interesting parts with a big sentence each.
-At the end it shows the one line you type to try it. The owner looks at it on the phone and taps yes before anyone sees it.
+Owner, Wed Dec 23 2026, on the third video (a camera zooming over a bar chart): "this video is the most useless BS i ever saw"; then: "can
+you download these videos / and update /social-media-post SKILL / to compare each day's generated video with these 6 ones / goal: OUR
+video should be just animation of just single shot / currently it seems to be just zooming in and out across various numbers". This
+replaces the 59-second image format of Dec 21; the approval, the links in the reply, the one command and one project a day stay.
+
+🧒 ELI5: every day one project shows the thing it made, moving, in one go. No flying over a chart. A big sentence says what it is, and at
+the end one line says what to type to try it. The owner looks at it on the phone and taps yes before anyone sees it.
 
 **Project facts** live in the posting project's `.claude/skill-profiles/social-media-post.md`, one ```json block (unknown keys refused):
 
@@ -22,54 +27,73 @@ At the end it shows the one line you type to try it. The owner looks at it on th
 |---|---|
 | `rotation` | one entry per project: `project`, `session` (its Claude Code session name), `repo_dir`, `facts_dir`, `links` (code, leaderboard, arXiv) |
 | `start_date` | the day the first rotation entry posts; then one entry per day, round and round |
+| `refs_dir` | local folder with the 6 reference videos (never committed); with it on disk the check also draws compare.png |
 | `post_time` | about when the post goes out, California time (default 13:00) |
 | `post_route` | `chrome` (Claude in Chrome on the owner's computer) or `manual` (the owner copies) |
-| `posts_log` | the posting project's log of every post (image fingerprint, video, post link) |
+| `posts_log` | the posting project's log of every post (`film`: sha256, start and end; video, post link) |
 | `banned_words`, `no_dollar`, `notes` | words no post may use, no dollar figures, project rules the session keeps |
 
-## The video (make_image_video.py, no Claude, about 3 minutes on a CPU)
+## The video (make_single_shot.py, no Claude, under a minute on a CPU)
 
-| 🎬 Scene | ⏱️ Time | 🧩 What it shows |
+| 🎬 Part | ⏱️ Time | 🧩 What it shows |
 |---|---|---|
-| 🔴 Hook | 0-5 s | the camera already pushing in on the most striking spot (`hook_box`), the hook line large on top |
-| 🔵 Beats | 5-49 s | 3 to 6 regions; the camera glides to each, an orange frame marks it, the rest is dimmed, one caption below it, never over it |
-| 🟢 Takeaway | 49-54 s | the `takeaway_box` region (or the whole image), one line |
-| ⚫ Call to action | 54-59 s | the one command (`git clone ...` or `pip install ...`, then how to run it), why to run it, "Command and link in the reply" |
+| 🎥 The shot | all of it | the project's own output, full frame, moving from the first frame to the last: no zoom, no cut, no card |
+| 🔴 Hook | 0-4.5 s | one line of at most 70 characters on a band at the top; the shot runs under it |
+| 🏷️ Label | all along | one small line at the bottom: who or what made this, simulator or real, the speed, "pauses removed" |
+| ⚫ Command | last 6 s | why to run it, then the one command, on a band at the top; the shot keeps running under it |
 
-1280x720, 30 fps, no sound, under 9.5 MB (Claude in Chrome uploads at most 10 MB). A region the video would enlarge over 1.6 times is
-refused: give a larger render (a PDF figure at 600 dpi). The end card says only what is true: a `pip install` from git that pulls a large
-repo is not a 5-second install, so its title says what it gives ("Try it on your laptop, no GPU"), not how fast.
+1280x720, 30 fps, 15 to 59 s, no sound, under 9.5 MB (Claude in Chrome uploads at most 10 MB). No numbers fly by: a number belongs in the
+post text. Which film to take, best first: the output that no chart can show (a robot finishing a chore, a generated clip, a rollout, an
+agent's screen), from the ORIGINAL recording, not a re-cut copy (the first try used a 12 fps copy with 228 moving frames; the original had
+909). A film that waits while a model thinks gets `drop_still`: repeated frames go, every frame shown is real, and the label says so.
+
+## Compared with the 6 references every day (compare_refs.py, run by check_video.py)
+
+| 🎬 Reference | ❤️ Likes | ⏱️ Seconds | ✂️ Cuts | 🌀 Moves by itself |
+|---|---|---|---|---|
+| 🖼️ VASA-1, one photo talks and sings | 13,689 | 22.8 | 0 | 96% |
+| 🤖 Mobile ALOHA, a robot does chores | 6,773 | 157.6 | 43 | 89% |
+| 🎤 EMO, one photo sings | 6,103 | 109.8 | 0 | 99% |
+| 🧬 AlphaFold 3, molecules fold | 6,058 | 19.2 | 0 | 76% |
+| ✋ Eureka, a simulated hand spins a pen | 5,694 | 24.0 | 0 | 93% |
+| 🐱 One-minute cartoon | 5,278 | 63.1 | 11 | 71% |
+| 🔴 Ours, Dec 21, 22 and 23 (zooms) | 1 | 59.0 | 2 | 13%, 18%, 13% |
+
+"Moves by itself" is the share of the film in which something changes that no zoom or pan of the earlier picture explains. The rule: 0
+cuts, and at least the lowest single-shot reference (76%). `reference_videos.json` holds the links and numbers; `compare_refs.py --fetch
+--refs <refs_dir>` downloads the 6 again. They are other people's work: they and compare.png stay on the disk, never in git or in a post.
 
 ## facts.json (written by the project's own session)
 
-`<repo_dir>/<facts_dir>/<YYYY-MM-DD>/facts.json` beside the one image:
+`<repo_dir>/<facts_dir>/<YYYY-MM-DD>/facts.json`:
 
 ```json
-{"project": "HospitalBench", "date": "2026-12-21", "image": "fig1_teaser.png", "image_source": "figure 1 of the arXiv version, 600 dpi",
- "hook": "Frontier AI models failed 127 of 133 hospital robot chores", "hook_box": [0.0, 0.82, 0.36, 0.985],
- "beats": [{"box": [0.0, 0.0, 1.0, 0.49], "caption": "10 hospital chores, each 5 linked steps"}],
- "takeaway": "Chained steps are where frontier models break",
- "cta": {"title": "Try it on your laptop, no GPU", "command": "pip install ... && hospitalbench leaderboard", "why": "Replay every move of all 137 leaderboard runs"},
+{"project": "HospitalBench", "date": "2026-12-24",
+ "film": {"src": "src_sol_t1_s1.mp4", "source": "the original film of one run, head camera", "crop": [0, 40, 640, 360], "drop_still": true,
+          "speed": 3, "start": 5.05, "end": 30.3, "label": "GPT-6.1 Sol picks every move · simulator · 6x speed, pauses removed"},
+ "hook": "An AI model finishes a surgical instrument count",
+ "cta": {"command": "pip install ... && hospitalbench replay sol T1 1", "why": "Replay this exact run, move by move, on your laptop"},
  "post": "finding first, at most 280 characters, no link, no @handle, ends with a question?",
  "reply": "the links and the end command (and a lab tag if the project allows one)",
- "numbers": {"127": "figure 1 panel C: 127 of 133 counted"},
- "last_24h": {"what": "what changed since yesterday", "evidence": "a commit or file", "time": "2026-12-21T09:40:00-08:00"}}
+ "numbers": {"6.1": "model name GPT-6.1 Sol"},
+ "last_24h": {"what": "what changed since yesterday", "evidence": "a commit or file", "time": "2026-12-23T19:40:00-08:00"}}
 ```
 
-The image shows work done in the last 24 hours (owner Mon Dec 21 2026: "single image animation, on the work done in last 24 hours"):
-`last_24h` names what changed since yesterday, its evidence and its time, and a time over 24 hours old is refused. Boxes are
-`[x0, y0, x1, y1]` as fractions of the image. Every number in the hook, captions, takeaway, why line and post needs an entry in
-`numbers` with its source; the image must not have been posted before (the log keeps each posted image's fingerprint).
+`crop` is x, y, width, height in the film's own pixels (16:9, at least 640 wide). `start` and `end` count seconds after the still frames
+are out and the speed is applied; the builder refuses a stretch with a jump in it and says where the jump is. The video shows work done in
+the last 24 hours (owner Mon Dec 21 2026): `last_24h` names what changed, its evidence and its time, and says so when the film itself is
+older. Every number in the hook, label, why line and post needs an entry in `numbers` with its source.
 
 ## The daily run
 
 1. **About 12:30 PM, ping.** The posting session reads the rotation (`common.project_for`) and sends the day's project session one
-   message: "Today is your X video day: read <this SKILL.md>, pick ONE image of work done in the LAST 24 HOURS, never posted before, write it and facts.json into
-   <facts dir>/<date>/, run make_image_video.py on it until its text checks pass, and reply with the folder." When the day's project is the
-   posting project itself, it picks the image itself.
-2. **Build and check.** `python3 -I make_image_video.py <facts.json>` then `python3 -I check_image_video.py <folder> --root <posting
-   project>`; a REFUSED list is fixed in the facts or the image, never by loosening a check. Open `sheet.png` (one frame per scene) and
-   look: a caption over its own region, cut text or a wrong orange frame is a rebuild. Then a fresh no-context reader (the human-reader
+   message: "Today is your X video day: read <this SKILL.md>, pick ONE film of your project's own output, one unbroken shot, from work of
+   the LAST 24 HOURS, never posted before, write facts.json into <facts dir>/<date>/, run make_single_shot.py and compare_refs.py on it
+   until both pass, and reply with the folder. No chart, no still picture." When the day's project is the posting project itself, it picks
+   the film itself.
+2. **Build and check.** `python3 -I make_single_shot.py <facts.json>` then `python3 -I check_video.py <folder> --root <posting
+   project>`; a REFUSED list is fixed in the facts or with another film, never by loosening a check. Open `sheet.png` (12 frames) and
+   `compare.png` (ours above the 6) and look: words over the action, cut text or a dull stretch is a rebuild. Then a fresh no-context reader (the human-reader
    agent, given only sheet.png) must pass it before the owner sees it: the first HospitalBench build passed every script check and
    still failed 7 of 10 reader rows (cut text, an unexplained label, two different totals, a caption repeating the figure).
 3. **Buzz the owner.** PushNotification ("Today's X video (<project>) is ready: tap Post it or Skip"), SendUserFile of the video and the
@@ -77,18 +101,19 @@ The image shows work done in the last 24 hours (owner Mon Dec 21 2026: "single i
    no post that day.
 4. **Post (after "Post it" only).** With `post_route` chrome: Claude in Chrome opens x.com, attaches the video, pastes the main post
    exactly as approved, posts, opens the new post and replies with the reply text. Screenshot both, then add the post to the log
-   (date, project, sha256 of video and image, post link). With `post_route` manual: send the owner the two texts to copy.
+   (date, project, sha256 of the video, the film's sha256, start and end from latest_video.json, post link). With `post_route` manual: send the owner the two texts to copy.
 5. **Tell the projects.** One line to the day's project session: what was posted and its link.
 
 ## Gates (code, not advice)
 
 | ⚙️ Script | 🛑 Refuses |
 |---|---|
-| `make_image_video.py` | facts that break a text rule, a region enlarged over 1.6 times, a command over 4 lines |
-| `check_image_video.py` | wrong length, size or format, sound, under 30 moving frames in the first 5 s, a still stretch over 2.5 s, any text rule, an image posted before; selftest 12/12 |
-| `x_post_gate.py` | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes, or a poster session holds approved.json for that exact file (3 hours); reading a page stays allowed; active only with `post_route` chrome; selftest 13/13 |
-| `approve_record.py` | writing approved.json when the chat holds no owner "Post it" tap for the video that last passed the checks |
-| `common.text_findings` | a link or @handle in the main post, no closing question, over 280 characters, a reply without links or without the end command, a command not starting with git clone or pip install, a number without a source, a banned word, more than one image |
+| [shot builder](make_single_shot.py) | facts that break a text rule, a still picture as source, a jump inside the shot, a crop enlarged over 2 times, words that do not fit |
+| [daily check](check_video.py) | any cut, moving by itself less than the lowest single-shot reference, nothing moving in the first second, a still stretch over 2.5 s, wrong length, size or format, sound, any text rule, a stretch of film posted before; selftest 19/19 |
+| [comparison](compare_refs.py) | (used by both) a zoom over a chart 0%, a moving thing 79%, two joined shots and a frozen picture: selftest 4/4; our 3 zoom videos refused |
+| [post gate](x_post_gate.py) | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes, or a poster session holds approved.json for that exact file (3 hours); reading a page stays allowed; active only with `post_route` chrome; selftest 13/13 |
+| [approval record](approve_record.py) | writing approved.json when the chat holds no owner "Post it" tap for the video that last passed the checks |
+| [text rules](common.py) | a link or @handle in the main post, no closing question, over 280 characters, a reply without links or without the end command, a command not starting with git clone or pip install, a number without a source, a banned word, a still picture instead of a film, a speed or removed pauses the label does not tell |
 
 The posting project wires `x_post_gate.py` as a PreToolUse hook with matcher `mcp__claude-in-chrome__.*` (the plugin's own hooks.json
 does it once the plugin is installed).

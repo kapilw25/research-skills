@@ -6,7 +6,7 @@
 Why (owner pick Mon Dec 21 2026: "Claude Code on your Mac"): Claude in Chrome reaches only a Claude Code running on the same computer as
 Chrome, so the session that builds and asks (on a server) cannot post, and the poster session on the owner's computer never sees the
 button. This script reads the chat with the same reader as x_post_gate.py and writes <posts log dir>/<date>/approved.json only when the
-owner tapped "Post it" on the question naming the video check_image_video.py last passed. It refuses (exit 1) otherwise, so the session
+owner tapped "Post it" on the question naming the video check_video.py last passed. It refuses (exit 1) otherwise, so the session
 cannot write an approval the owner did not give. The poster's x_post_gate.py accepts the file for 3 hours, for that exact mp4 only.
 """
 import json
@@ -25,7 +25,7 @@ def main():
     root = a[a.index("--root") + 1] if "--root" in a else os.getcwd()
     prof = common.load_profile(root)
     latest = os.path.join(root, os.path.dirname(prof["posts_log"]), "latest_video.json")
-    if not os.path.exists(latest): print("REFUSED: no video has passed check_image_video.py"); return 1
+    if not os.path.exists(latest): print("REFUSED: no video has passed check_video.py"); return 1
     lv = json.load(open(latest))
     taps = sorted(t for t, s in G.approvals(a[a.index("--transcript") + 1]) if s == lv["sha8"] and t)
     if not taps: print(f"REFUSED: the owner has not tapped 'Post it' on 'Post video {lv['sha8']} ...' in this chat"); return 1

@@ -1,0 +1,65 @@
+{
+ "picked": "the 6 most-liked videos of a research result found on X (31 posts checked); likes read Wed Dec 23 2026, 3:59 PM PST, from the public post stats",
+ "videos": [
+  {
+   "name": "VASA-1, one photo talks and sings",
+   "file": "1_vasa1.mp4",
+   "post": "https://x.com/minchoi/status/1780792793079632130",
+   "likes": 13689,
+   "seconds": 22.8,
+   "cuts": 0,
+   "moves_pct": 96,
+   "starts_s": 0.0
+  },
+  {
+   "name": "Mobile ALOHA, a robot does chores",
+   "file": "2_mobile_aloha.mp4",
+   "post": "https://x.com/zipengfu/status/1742973258528612724",
+   "likes": 6773,
+   "seconds": 157.6,
+   "cuts": 43,
+   "moves_pct": 89,
+   "starts_s": 0.0
+  },
+  {
+   "name": "EMO, one photo sings",
+   "file": "3_emo.mp4",
+   "post": "https://x.com/minchoi/status/1762812204884074979",
+   "likes": 6103,
+   "seconds": 109.8,
+   "cuts": 0,
+   "moves_pct": 99,
+   "starts_s": 0.0
+  },
+  {
+   "name": "AlphaFold 3, molecules fold",
+   "file": "4_alphafold3.mp4",
+   "post": "https://x.com/GoogleDeepMind/status/1788223454317097172",
+   "likes": 6058,
+   "seconds": 19.2,
+   "cuts": 0,
+   "moves_pct": 76,
+   "starts_s": 0.0
+  },
+  {
+   "name": "Eureka, a simulated hand spins a pen",
+   "file": "5_eureka.mp4",
+   "post": "https://x.com/DrJimFan/status/1715397393842401440",
+   "likes": 5694,
+   "seconds": 24.0,
+   "cuts": 0,
+   "moves_pct": 93,
+   "starts_s": 0.0
+  },
+  {
+   "name": "One-minute cartoon",
+   "file": "6_one_minute_cartoon.mp4",
+   "post": "https://x.com/karansdalal/status/1909312851795411093",
+   "likes": 5278,
+   "seconds": 63.1,
+   "cuts": 11,
+   "moves_pct": 71,
+   "starts_s": 0.0
+  }
+ ]
+}
