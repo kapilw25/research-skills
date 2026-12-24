@@ -18,5 +18,15 @@
     "official_match": "ICLR.cc/2026/Conference",
     "reviews": "accepted and rejected: public",
     "policy_url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
+  },
+  "iclr-other-2026": {
+    "label": "ICLR 2026, all other areas",
+    "list": "https://media.githubusercontent.com/media/papercopilot/paperlists/main/iclr/iclr2026.json",
+    "match": {}, "match_not": {"primary_area": ["datasets and benchmarks"]},
+    "accept": ["Oral", "Spotlight", "Poster"], "reject": ["Reject"],
+    "official": "https://iclr.cc/static/virtual/data/iclr-2026-orals-posters.json",
+    "official_match": "ICLR.cc/2026/Conference",
+    "reviews": "accepted and rejected: public",
+    "policy_url": "https://iclr.cc/Conferences/2027/AuthorGuidelines"
   }
 }

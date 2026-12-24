@@ -27,7 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.path.expanduser("~/.cache/accept-reject-papers"))
 MAX_AGE = 30 * 86400
-DEFAULT = ["neurips-ed-2026", "iclr-db-2026"]
+LOADED = {}
+DEFAULT = ["neurips-ed-2026", "iclr-db-2026", "iclr-other-2026"]
 STOP = set("""a an the of for and or to in on with by from as is are be been was were this that these those we our it its their they them can may
  which while such than then into over under between across through using use used based via not no both each more most many much new show shows
  paper propose present introduce study work results result however also when where how what whether who has have had do does at if but only one two
@@ -38,23 +39,30 @@ def sources():
     return json.loads((HERE / "sources.json").read_text())
 
 
-def fetch(url, name, refresh=False):
-    f = CACHE / name
-    if f.exists() and not refresh and time.time() - f.stat().st_mtime < MAX_AGE: return json.loads(f.read_text())
+def fetch(url, refresh=False):
+    """one cached copy per address, so two sources that read the same list share it"""
+    if url in LOADED: return LOADED[url]
+    f = CACHE / re.sub(r"[^A-Za-z0-9.]+", "_", url.split("//", 1)[1])
+    if f.exists() and not refresh and time.time() - f.stat().st_mtime < MAX_AGE: LOADED[url] = json.loads(f.read_text()); return LOADED[url]
     CACHE.mkdir(parents=True, exist_ok=True)
     print(f"downloading {url}", file=sys.stderr)
     req = urllib.request.Request(url, headers={"User-Agent": "accept-reject-papers"})
     with urllib.request.urlopen(req, timeout=600) as r: data = r.read()
     if data.startswith(b"version https://git-lfs"): sys.exit(f"FATAL {url}: got a Git LFS pointer, not the list")
     out = json.loads(data)
-    tmp = f.with_suffix(".part"); tmp.write_bytes(data); tmp.replace(f)
+    tmp = f.with_suffix(".part"); tmp.write_bytes(data); tmp.replace(f); LOADED[url] = out
     return out
+
+
+def belongs(x, s):
+    """a row is in a source when it holds every match value and none of the match_not values"""
+    return all(x.get(k) in v for k, v in s["match"].items()) and not any(x.get(k) in v for k, v in s.get("match_not", {}).items())
 
 
 def papers(sid, refresh=False):
     """{'accept': [...], 'reject': [...]} of one source"""
     s = sources()[sid]
-    rows = [x for x in fetch(s["list"], sid + ".json", refresh) if all(x.get(k) in v for k, v in s["match"].items())]
+    rows = [x for x in fetch(s["list"], refresh) if belongs(x, s)]
     out = {side: [x for x in rows if x.get("status") in s[side]] for side in ("accept", "reject")}
     if not out["accept"] or not out["reject"]: sys.exit(f"FATAL {sid}: the list has {len(out['accept'])} accepted and {len(out['reject'])} rejected papers; its format may have changed")
     return out
@@ -163,7 +171,7 @@ def problems(picks, lists, official):
 
 def official_of(sid, refresh):
     s, out = sources()[sid], {}
-    for x in fetch(s["official"], sid + ".official.json", refresh)["results"]:
+    for x in fetch(s["official"], refresh)["results"]:
         m = re.search(r"openreview\.net/forum\?id=([\w\-]+)", str(x.get("paper_url") or "") + " " + json.dumps(x.get("eventmedia") or []))
         if m and s["official_match"] in str(x.get("sourceurl") or ""): out[m.group(1)] = (x.get("name"), x.get("decision"))
     if not out: sys.exit(f"FATAL {sid}: no OpenReview ids on the venue's own site, so accepted picks cannot be confirmed")
@@ -208,6 +216,9 @@ def selftest():
          ("a pick without a reason is refused", bool(problems({**base, "reject": [ok("reject", "r1", rej[0]["title"], "")]}, lists, off))),
          ("the same paper twice is refused", bool(problems({**base, "reject": base["reject"] * 2}, lists, off))),
          ("an empty side is refused", bool(problems({**base, "reject": []}, lists, off)))]
+    db, other = {"match": {"area": ["data"]}}, {"match": {}, "match_not": {"area": ["data"]}}
+    rows = [{"area": "data"}, {"area": "safety"}, {"area": None}]
+    c.append(("two sources split one list with no paper in both and none lost", [(belongs(x, db), belongs(x, other)) for x in rows] == [(True, False), (False, True), (False, True)]))
     with tempfile.TemporaryDirectory() as d:
         t = Path(d) / "m.tex"; t.write_text("\\title{My Title}\n\\begin{abstract}We test refusal.\\end{abstract} body")
         c.append(("title and abstract are read from a .tex", "My Title" in paper_text(t) and "refusal" in paper_text(t) and "body" not in paper_text(t)))
