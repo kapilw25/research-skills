@@ -146,6 +146,12 @@ Clip kit (`--clips <dir>`, or `--items` with `{"id", "clip"}` rows):
 Clips: H.264 .mp4, 3 to 10 s, at most 15 MB each (Artifact limit), overlays burned in. Mix in control clips (items that should
 be No) so the yes-rate means something; keep their ids uninformative.
 
+Two boxes that can touch or nest: draw the first one wider under the second (FactorJEPA: red 5 px, then blue 2 px on top). At
+equal widths an edge of the first box that lies on the second's edge disappears, so a box that stops at the other and one that
+runs on under it to its far edge look the same, and raters guess. After a yuv420 encode a rim narrower than about 2 px each
+side smears into the second colour, so test the widths on an encoded clip. Before publishing, scan every clip for a first-box
+edge that is not visible next to the second box (0 is the pass).
+
 Text kit (`--items items.json`; no `legend`, no `slow_rate`). Items with a `kind` get that question set; the rest get
 `questions`:
 
@@ -272,5 +278,8 @@ ambiguous, not that the raters are careless: rewrite the hint before collecting 
 │ Owner could not find the practice round: it  │ 🎯 Practice button beside the round tabs, chips   │
 │ ran with the round's buttons greyed out      │ 1..N and Previous / Next / Skip practice buttons  │
 │ (FactorJEPA, Dec 24 2026)                    │                                                   │
+│ Red edge hidden under blue at equal widths:  │ first box drawn wider under the second, and a     │
+│ red "2 people or all 3?" could not be told   │ pixel scan for hidden edges before publishing     │
+│ (FactorJEPA practice clip 1, Dec 24 2026)    │ (clips section above)                             │
 └──────────────────────────────────────────────┴───────────────────────────────────────────────────┘
 ```
