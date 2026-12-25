@@ -37,6 +37,13 @@ p{margin:0 0 10px}
 .btn.c:hover:not([disabled]){filter:brightness(1.15)}
 .btn.c[disabled]{opacity:.35;filter:none}
 #first{background:#6d28d9}#back{background:#2563eb}#fwd{background:#0f766e}#last{background:#be185d}#nextOpen{background:#c2410c}#switch{background:#374151}
+#pprev{background:#2563eb}#pnext{background:#0f766e}#pskip{background:#57534e}
+.pchips{display:inline-flex;gap:6px;align-items:center}
+.pchips button{font:inherit;font-weight:800;min-width:40px;min-height:40px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pchips button.ok{background:var(--done);border-color:var(--done);color:#fff}
+.pchips button[aria-current=true]{outline:3px solid var(--mark);outline-offset:2px}
+.tabs button.ptab{border-color:#a16207}
+.tabs button.ptab[aria-pressed=true]{background:#a16207;border-color:#a16207;color:#fff}
 #play{background:#0e7490}#prac{background:#a16207}#replay{background:#4d7c0f}#slow{background:#0369a1}#hl{background:#b45309}#clr{background:#57534e}
 #start{background:#1f7a3a;color:#fff;border-color:transparent}#start[disabled]{background:var(--line);color:var(--mute)}
 #review{background:#2563eb}#cont{background:#1f7a3a}#nextrater{background:#374151}#orefresh{background:#0369a1}#oexport{background:#1f7a3a}
@@ -150,6 +157,7 @@ body.rating main{max-width:none;padding-block:10px 24px}
 <section id="rate" hidden>
   <div class="bar">
     <span class="pos" id="pos"></span>
+    <span class="pchips" id="pchips" hidden></span><button class="btn c" id="pprev" hidden>← Previous practice</button><button class="btn c" id="pnext" hidden>Next practice →</button><button class="btn c" id="pskip" hidden>Skip to the real clips</button>
     <button class="btn c" id="first">« First</button><button class="btn c" id="back">← Back</button><button class="btn c" id="fwd">Next →</button><button class="btn c" id="last">Last »</button><button class="btn c" id="nextOpen">Next unanswered</button><button class="btn c" id="switch">Switch rater</button>
     <button class="btn c" id="play" hidden>▶ Play selection (P)</button>
     <select id="trate" hidden aria-label="Reading speed"><option value="0.7">0.7×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5" selected>1.5×</option></select>
@@ -254,13 +262,32 @@ function fmtMin(s){ const m = Math.round(s/60); return m >= 60 ? Math.floor(m/60
 function paceSec(){ if (secs.length < 5) return 0; const a = secs.slice(-20).sort((x, y) => x-y); return a[Math.floor(a.length/2)]; }
 
 function renderTabs(){
-  const h = $('tabs'); h.innerHTML = ''; h.hidden = ROUNDS.length < 2;
-  ROUNDS.forEach(r => {
-    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', r.key === tab ? 'true' : 'false');
+  const h = $('tabs'); h.innerHTML = '';
+  const ps = locked() ? [] : PRACTICE.filter(p => !p.round || p.round === tab), inPractice = mode === 'practice' && !$('rate').hidden;
+  h.hidden = ROUNDS.length < 2 && !ps.length;
+  if (ROUNDS.length > 1) ROUNDS.forEach(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', r.key === tab && !inPractice ? 'true' : 'false');
     const n = BY[r.key].length; b.textContent = r.title;
     const s = document.createElement('small'); s.textContent = plural(n, NOUN)+(NLEV > 1 ? ' · level 1 = first '+CUTS[r.key][0] : '')+(r.locked ? ' · closed, read-only' : '')+(r.note ? ' · '+r.note : '');
     b.append(s); b.onclick = () => setTab(r.key); h.append(b);
   });
+  // the practice round as its own button: open it any time, see how many practice items this rater has done
+  if (ps.length){
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ptab'; b.setAttribute('aria-pressed', inPractice ? 'true' : 'false');
+    const done = rater ? ps.filter(p => complete(p, all[rater][p.id])).length : 0;
+    b.textContent = '🎯 Practice'+(ROUNDS.length > 1 ? ' · '+tab : '');
+    const s = document.createElement('small'); s.textContent = plural(ps.length, NOUN)+' · not counted · '+(rater ? done+' of '+ps.length+' done' : 'pick a rater first');
+    b.append(s); b.onclick = openPractice; h.append(b);
+  }
+}
+function openPractice(){
+  if (!rater){ say('Pick your own rater button first, then press Practice.', 'err'); return; }
+  if (locked()) return;
+  const ps = PRACTICE.filter(p => !p.round || p.round === tab);
+  const k = [kindOf(view[cur])].concat(ps.map(kindOf)).find(x => pset(x, tab).length);
+  if (k === undefined) return;
+  if ($('rate').hidden){ turnStart = Date.now(); secs = []; document.body.classList.add('rating'); $('intro').hidden = true; $('done').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); }
+  startPractice(k);
 }
 function renderIntro(){
   const its = view, sizes = its.map(it => qsOf(it).length), lo = Math.min(...sizes), hi = Math.max(...sizes);
@@ -399,6 +426,21 @@ function navState(){
   $('first').disabled = pr || cur === 0; $('back').disabled = pr ? pi === 0 : cur === 0;
   $('fwd').disabled = pr || cur >= view.length-1; $('last').disabled = pr || cur >= view.length-1;
   $('nextOpen').disabled = pr || locked();
+  // in practice the round's buttons step aside for the practice ones: a numbered chip per practice item (green when done)
+  ['first', 'back', 'fwd', 'last', 'nextOpen'].forEach(id => $(id).hidden = pr);
+  $('pchips').hidden = $('pprev').hidden = $('pnext').hidden = !pr; $('pskip').hidden = !pr || pi+1 >= pq.length;
+  if (pr){
+    $('pprev').disabled = pi === 0;
+    $('pnext').textContent = pi+1 < pq.length ? 'Next practice →' : 'Start the real '+NOUN+'s →';
+    $('pskip').textContent = 'Skip to the real '+NOUN+'s';
+    const c = $('pchips'); c.innerHTML = '';
+    pq.forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = String(i+1); b.title = 'Practice '+(i+1)+' of '+pq.length;
+      if (complete(p, all[rater][p.id])) b.className = 'ok';
+      b.setAttribute('aria-current', i === pi ? 'true' : 'false'); b.onclick = () => { pi = i; render(); }; c.append(b);
+    });
+  }
+  renderTabs();
   $('pos').textContent = posLine(); turnLine();
   const lv = levelOf(cur), [a, b] = NLEV > 1 ? levelRange(lv) : [0, view.length];
   $('lbar').style.width = (mode === 'real' && b > a ? 100*cnt(rater, view.slice(a, b))/(b-a) : 0)+'%';
@@ -469,7 +511,7 @@ async function save(){
     await db.doc('answers/'+uid+'/items/'+k).set(rec);
     all[rater][it.id] = rec; pend[k] = 0; if (!wasComplete && !practice) secs.push(took);
     await db.doc('answers/'+uid).set({updated_at: rec.saved_at, v: CFG.record_v});
-    if (practice){ showFeedback(); return; }
+    if (practice){ showFeedback(); navState(); return; }
     setProg(); fillJump(); afterSave(wasComplete);
   } catch (e) {
     const c = e && e.code;
@@ -548,6 +590,7 @@ $('play').onclick = playSel; $('iplay').onclick = playSel;
 $('trate').onchange = () => { if (tts && speaking && tts.setRate) quiet(tts.setRate(Number($('trate').value))); $('trate').blur(); };
 $('hl').onclick = highlight; $('clr').onclick = clearMarks;
 $('prac').onclick = () => { if (rater && mode === 'real' && !locked() && pset(kindOf(view[cur]), tab).length) startPractice(kindOf(view[cur])); };
+$('pprev').onclick = back; $('pnext').onclick = nextPractice; $('pskip').onclick = () => goto(cur);
 $('first').onclick = () => goto(0); $('back').onclick = back; $('fwd').onclick = fwd; $('last').onclick = () => goto(view.length-1); $('nextOpen').onclick = nextOpen;
 $('jump').onchange = e => { e.target.blur(); goto(parseInt(e.target.value, 10)); };
 $('slow').onclick = () => { const v = $('vid'); v.playbackRate = v.playbackRate === 1 ? SLOW : 1; setSpeedLabel(); };

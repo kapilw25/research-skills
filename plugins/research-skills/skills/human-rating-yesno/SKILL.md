@@ -39,7 +39,10 @@ time goes into watching the clip or reading the reply, not into the form.
 │ Play selection               │ selected words read aloud in a Claude voice, 0.7x to 1.5x        │
 │                              │ (default 1.5x); plays are counted and saved per item             │
 │ Practice round               │ a few items with the owner's answers before the first item of    │
-│                              │ each question set; saved with practice=true, never counted       │
+│                              │ each question set; saved with practice=true, never counted; a    │
+│                              │ 🎯 Practice button beside the round tabs opens it any time and   │
+│                              │ shows "n of N done"; inside it, numbered chips (green when done) │
+│                              │ and Previous / Next / Skip buttons replace the round's buttons   │
 │ Own marks                    │ text items: H turns selected words yellow for that rater only;   │
 │                              │ reset on the next item and never saved                           │
 │ Raters on one laptop         │ one button per rater (default rater1-3) with "done" / "n of N"   │
@@ -259,5 +262,8 @@ ambiguous, not that the raters are careless: rewrite the hint before collecting 
 │ Plain grey buttons, hard to tell apart       │ one colour per toolbar button and per rater       │
 │ Owner could not see who was how far          │ bars per rater and round with level ticks         │
 │ One more question changed the record shape   │ old records (flat keys, no rater) still read      │
+│ Owner could not find the practice round: it  │ 🎯 Practice button beside the round tabs, chips   │
+│ ran with the round's buttons greyed out      │ 1..N and Previous / Next / Skip practice buttons  │
+│ (FactorJEPA, Dec 24 2026)                    │                                                   │
 └──────────────────────────────────────────────┴───────────────────────────────────────────────────┘
 ```
