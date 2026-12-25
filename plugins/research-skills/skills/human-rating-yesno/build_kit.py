@@ -21,6 +21,9 @@ kit.json (unknown keys are refused):
               levels         split every round into this many equal parts (default 1); the page pauses at each level's end
               turn_minutes   show "Your turn: n of N min" and ask for a hand-over after N minutes (one shared laptop)
               legacy_rater   the rater that answers saved by an old page without a rater field belong to
+              intro_points   ["🎬 Each clip is 3 to 5 seconds of street video.", ...] the intro as bullets (<= 15 words each)
+  a question may add "yes": [...] and "no": [...]: bullet lines of <= 15 words, shown as a green Yes list and a red No
+  list in place of the hint text (two or more lines read "any one of these"); "hint" stays the full sentence for exports
 items.json, clips: [{"id": "h001", "clip": "/abs/path/h001.mp4", "kind"?: "<kind>", "round"?: "<round>"}, ...]
                    (or --clips: one item per *.mp4)
 items.json, text:  [{"id": "t001", "request": "...", "reply": "...", "instruction"?: "...", "kind"?: "<kind>", "round"?: "<round>"}]
@@ -43,7 +46,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KIT_REQUIRED = {"kit_id", "title", "intro", "questions", "raters", "shuffle_seed"}
 KIT_CLIP_ONLY = {"legend", "slow_rate"}
-KIT_OPTIONAL = {"question_sets", "practice", "rounds", "levels", "turn_minutes", "legacy_rater"}
+KIT_OPTIONAL = {"question_sets", "practice", "rounds", "levels", "turn_minutes", "legacy_rater", "intro_points"}
 ROUND_KEYS = {"key", "title", "note", "questions", "locked", "already_published"}
 TEXT_FIELDS = ("instruction", "request", "reply")
 MAX_CLIP_BYTES = 15 * 1024 * 1024   # Artifact limit per binary file
@@ -56,12 +59,29 @@ def fail(msg):
     sys.exit(f"build_kit: {msg}")
 
 
+MAX_POINT_WORDS = 15                # owner, Thu Dec 24 2026: bullet lines of at most 15 words
+
+
+def check_points(pts, where):
+    """A list of short lines shown as bullets: non-empty strings of at most MAX_POINT_WORDS words each."""
+    if not isinstance(pts, list) or not pts or not all(isinstance(p, str) and p.strip() for p in pts):
+        fail(f"{where} must be a non-empty list of strings")
+    long = [p for p in pts if len(p.split()) > MAX_POINT_WORDS]
+    if long:
+        fail(f"{where}: at most {MAX_POINT_WORDS} words per line; split {long[0]!r} ({len(long[0].split())} words)")
+
+
 def check_questions(qs, where):
     if not isinstance(qs, list) or not qs or len({q.get("key") for q in qs}) != len(qs):
         fail(f"{where}: questions must be a non-empty list with unique keys")
     for q in qs:
-        if set(q) - {"key", "label", "hint"} or not q.get("key") or not q.get("label"):
-            fail(f"bad question {q} in {where}: needs key and label, optional hint")
+        if set(q) - {"key", "label", "hint", "yes", "no"} or not q.get("key") or not q.get("label"):
+            fail(f"bad question {q} in {where}: needs key and label, optional hint, yes and no")
+        for side in ("yes", "no"):
+            if side in q:
+                check_points(q[side], f"{where} {q['key']}.{side}")
+        if ("yes" in q) != ("no" in q):
+            fail(f"{where} {q['key']}: give both yes and no bullet lists, or neither")
 
 
 def load_kit(p):
@@ -71,6 +91,8 @@ def load_kit(p):
         fail(f"kit.json needs {sorted(KIT_REQUIRED)} and may add {sorted(KIT_CLIP_ONLY | KIT_OPTIONAL)}; "
              f"missing {sorted(KIT_REQUIRED - set(kit))}, unknown {sorted(set(kit) - allowed)}")
     check_questions(kit["questions"], "questions")
+    if "intro_points" in kit:
+        check_points(kit["intro_points"], "intro_points")
     sets = kit.get("question_sets", {})
     if not isinstance(sets, dict):
         fail("question_sets must map a kind name to {title, questions}")
@@ -361,7 +383,14 @@ def selftest():
              ("every round locked", run(rounds, r_items, lambda k: k["rounds"][1].update(locked=True)) == "refused"),
              ("legacy_rater not a rater", run(rounds, r_items, lambda k: k.update(legacy_rater="rater9")) == "refused"),
              ("published clip given as a local file path", run(rounds, [dict(r_items[0], clip=str(tmp / "clips" / "c1.mp4"))] + r_items[1:]) == "refused"),
-             ("round on items of a kit without rounds", run(clip, [dict(it, round="R2") for it in r_items[2:]]) == "refused")]
+             ("round on items of a kit without rounds", run(clip, [dict(it, round="R2") for it in r_items[2:]]) == "refused"),
+             ("yes and no bullets and intro points build", run(clip, edit=lambda k: k.update(
+                 questions=[dict(q[0], yes=["A is there."], no=["A is missing.", "You cannot tell."])], intro_points=["Short line."]))
+              == "built" and built_cfg()["questions"][0]["no"][1] == "You cannot tell." and built_cfg()["intro_points"] == ["Short line."]),
+             ("a bullet over 15 words", run(clip, edit=lambda k: k.update(
+                 questions=[dict(q[0], yes=[" ".join(["word"] * 16)], no=["No."])])) == "refused"),
+             ("yes bullets without no bullets", run(clip, edit=lambda k: k.update(questions=[dict(q[0], yes=["Yes."])])) == "refused"),
+             ("an intro point over 15 words", run(clip, edit=lambda k: k.update(intro_points=[" ".join(["w"] * 16)])) == "refused")]
     bad = [n for n, ok in cases if not ok]
     print(f"selftest {len(cases) - len(bad)}/{len(cases)}" + (f" FAILED {bad}" if bad else ""))
     shutil.rmtree(tmp)
@@ -409,7 +438,8 @@ def main():
             files[f"clips/{it['id']}.mp4"] = str(dst.resolve())
     else:
         out.mkdir(parents=True, exist_ok=True)
-    cfg = {"kit_id": kit["kit_id"], "title": kit["title"], "intro": kit["intro"], "mode": mode, "questions": kit["questions"],
+    cfg = {"kit_id": kit["kit_id"], "title": kit["title"], "intro": kit["intro"], "intro_points": kit.get("intro_points", []),
+           "mode": mode, "questions": kit["questions"],
            "question_sets": kit.get("question_sets", {}), "legend": kit.get("legend", []), "raters": kit["raters"],
            "slow_rate": float(kit["slow_rate"]) if mode == "clip" else None,
            "rounds": rounds, "levels": kit.get("levels", 1), "turn_minutes": kit.get("turn_minutes"),

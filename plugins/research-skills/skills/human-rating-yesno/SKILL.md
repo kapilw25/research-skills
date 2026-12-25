@@ -119,6 +119,13 @@ Ask only what the items cannot tell you: the questions and whether a rater count
   asked to choose between two hint bullets read them as two conditions; the page then needs a fix mid-rating.
 - "When unsure, answer No" is printed on the page; say in the hint what counts as unsure if it matters.
 - No more than 3 questions: each extra question costs about 5 seconds per item.
+- Give each question short bullet rules as well (owner, FactorJEPA, Thu Dec 24 2026: "a lot of TEXT to read and absorb";
+  bullet lines of at most 15 words): `"yes": [...]` and `"no": [...]`, the same rules as the hint, one condition per line,
+  and a condition that needs two things in ONE line ("Both boxes sit on people ..., and on two different ones."). Two or
+  more lines read "any one of these". The intro page then shows one table (question, a green Yes cell, a red No cell); while
+  rating, only the question being answered shows its bullets, so every Yes and No button stays above the fold. `hint`
+  stays the full sentence for exports. `intro_points` turns the intro into bullets the same way. build_kit.py refuses a
+  line over 15 words and a question with only one of the two lists.
 
 Clip kit (`--clips <dir>`, or `--items` with `{"id", "clip"}` rows):
 

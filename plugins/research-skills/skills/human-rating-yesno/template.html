@@ -37,6 +37,24 @@ p{margin:0 0 10px}
 .btn.c:hover:not([disabled]){filter:brightness(1.15)}
 .btn.c[disabled]{opacity:.35;filter:none}
 #first{background:#6d28d9}#back{background:#2563eb}#fwd{background:#0f766e}#last{background:#be185d}#nextOpen{background:#c2410c}#switch{background:#374151}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:2px 0 10px}
+.rules h4{margin:0 0 2px;font-size:14px;font-weight:800}
+.rules .y h4,.qtab th.y{color:var(--ok)}
+.rules .n h4,.qtab th.n{color:var(--warn)}
+.rules ul,.qtab ul{margin:0;padding-left:18px;font-size:14px;line-height:1.35}
+.rules li,.qtab li{margin:1px 0}
+.qtab{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin:10px 0}
+.qtab th{text-align:left;font-size:14px;padding:6px 10px;border-bottom:2px solid var(--ink);white-space:normal}
+.qtab td{vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line);white-space:normal;overflow-wrap:anywhere}
+.qtab th:first-child{width:28%}
+.qtab td.qn{font-weight:800}
+.q.closed .rules{display:none}
+.qtab td.y{background:light-dark(#eaf7ee,#13281b)}
+.qtab td.n{background:light-dark(#fdecec,#2c1517)}
+.qtab .any{font-size:12px;color:var(--mute);margin-bottom:2px}
+.tips,.ipts{list-style:none;padding-left:0;margin:8px 0}
+.tips li{margin:3px 0;font-size:15px}
+.ipts li{margin:3px 0;font-size:16px}
 #pprev{background:#2563eb}#pnext{background:#0f766e}#pskip{background:#57534e}
 .pchips{display:inline-flex;gap:6px;align-items:center}
 .pchips button{font:inherit;font-weight:800;min-width:40px;min-height:40px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -127,6 +145,8 @@ body.rating main{max-width:none;padding-block:10px 24px}
   body.rating.text .reply{overflow-y:auto;flex:1 1 auto;min-height:8em}
   body.rating .ql{font-size:17px}
   body.rating .qh{font-size:13px;margin-bottom:6px}
+  body.rating .rules ul{font-size:13px}
+  body.rating .rules{margin-bottom:6px}
   body.rating .q{padding-top:8px;margin-top:8px}
   body.rating .yn{min-height:46px}
 }
@@ -143,10 +163,17 @@ body.rating main{max-width:none;padding-block:10px 24px}
 <div class="tabs" id="tabs"></div>
 <section id="intro" class="card">
   <h2 id="ih"></h2>
-  <p id="ip"></p>
+  <div id="ip"></div>
   <p id="rnote" class="yt" hidden></p>
   <div id="qdefs"></div>
-  <p>Go with your first impression; when unsure, answer No. Keys: <kbd>Y</kbd> / <kbd>N</kbd> answer the current question and the page moves on by itself; <span class="vonly"><kbd>R</kbd> replays the clip; <kbd>S</kbd> switches slow and normal speed; </span><kbd>←</kbd> / <kbd>→</kbd> go one back or forward. <span id="hlev"></span>Please do not discuss what you see with the other raters until everyone is done.</p>
+  <ul class="tips">
+    <li>🤔 Go with your first impression; when unsure, answer <b>No</b>.</li>
+    <li>⌨ <kbd>Y</kbd> / <kbd>N</kbd> answer the current question; the page moves on by itself.</li>
+    <li class="vonly">🔁 <kbd>R</kbd> replays the clip; <kbd>S</kbd> switches slow and normal speed.</li>
+    <li>↔ <kbd>←</kbd> / <kbd>→</kbd> go one back or forward.</li>
+    <li id="hlev" hidden></li>
+    <li>🤐 Do not discuss what you see with the other raters until everyone is done.</li>
+  </ul>
   <p class="yt"><span id="hplay" hidden>To hear any words read aloud, select them and press <kbd>P</kbd> or Play; press it again to stop. </span><span class="tonly">To mark words for yourself, select them and press <kbd>H</kbd>: they turn yellow for you only and are never saved. </span><span id="hprac" hidden></span></p>
   <p id="iplayrow" hidden><button class="btn c" id="iplay" style="background:#0e7490">▶ Play selection (P)</button></p>
   <p style="margin:14px 0 6px;font-weight:800">Who is rating? Pick your own button every time you sit down.</p>
@@ -293,15 +320,29 @@ function renderIntro(){
   const its = view, sizes = its.map(it => qsOf(it).length), lo = Math.min(...sizes), hi = Math.max(...sizes);
   const qword = (lo === hi ? lo : lo+' to '+hi)+' yes/no question'+(hi > 1 ? 's' : '');
   $('ih').textContent = (ROUNDS.length > 1 ? RK[tab].title+': ' : '')+qword+' per '+NOUN;
-  $('ip').textContent = CFG.intro;
+  const ip = $('ip'); ip.innerHTML = '';
+  if ((CFG.intro_points || []).length){ const ul = listEl(CFG.intro_points); ul.className = 'ipts'; ip.append(ul); }
+  else { const p = document.createElement('p'); p.textContent = CFG.intro; ip.append(p); }
   $('rnote').hidden = !locked(); $('rnote').textContent = locked() ? 'This round is closed: every rater can look at their own answers, but nobody can change them.' : '';
-  $('hlev').textContent = NLEV > 1 ? 'Each round has '+NLEV+' levels; finish level 1 before level 2. ' : '';
+  $('hlev').textContent = NLEV > 1 ? '🪜 Each round has '+NLEV+' levels; finish level 1 before level 2.' : ''; $('hlev').hidden = NLEV < 2;
   const host = $('qdefs'); host.innerHTML = '';
   const groups = [], nPlain = its.filter(it => !kindOf(it)).length, kinds = [...new Set(its.map(kindOf).filter(Boolean))];
   if (nPlain) groups.push([kinds.length ? plural(nPlain, NOUN) : '', qsOf(its.find(it => !kindOf(it)))]);
   kinds.forEach(k => groups.push([SETS[k].title+' ('+plural(its.filter(it => it.kind === k).length, NOUN)+')', SETS[k].questions]));
   groups.forEach(([t, qs]) => {
     if (t){ const h = document.createElement('p'); h.className = 'qset'; h.textContent = t; host.append(h); }
+    if (qs.every(q => q.yes && q.no)){   // short bullet rules: one table row per question, a green Yes cell and a red No cell
+      const tb = document.createElement('table'); tb.className = 'qtab';
+      const hr = document.createElement('tr');
+      [['', 'Question'], ['y', '✅ Answer Yes if'], ['n', '❌ Answer No if']].forEach(([c, x]) => { const th = document.createElement('th'); th.className = c; th.textContent = x; hr.append(th); });
+      const thead = document.createElement('thead'); thead.append(hr); const tbody = document.createElement('tbody');
+      qs.forEach((q, i) => {
+        const tr = document.createElement('tr'), a = document.createElement('td'); a.className = 'qn'; a.textContent = (i+1)+'. '+q.label; tr.append(a);
+        [['y', q.yes], ['n', q.no]].forEach(([c, pts]) => { const td = document.createElement('td'); td.className = c; td.append(...ruleList(pts)); tr.append(td); });
+        tbody.append(tr);
+      });
+      tb.append(thead, tbody); host.append(tb); return;
+    }
     const ex = document.createElement('div'); ex.className = 'ex';
     qs.forEach((q, i) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = (i+1)+'. '+q.label+' '; d.append(b, document.createTextNode(q.hint || '')); ex.append(d); });
     host.append(ex);
@@ -341,7 +382,7 @@ function drawRaters(){
 }
 function whoLine(){ const w = $('who'); w.textContent = ''; if (!rater){ w.textContent = 'Pick a rater'; return; } const d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--rc', rcol(rater)); w.append(d, 'Rating as '+label(rater)); }
 function pickRater(r){
-  rater = r; whoLine();
+  rater = r; whoLine(); $('imsg').textContent = '';
   $('start').textContent = (locked() ? 'Look at my answers as ' : cnt(r, view) ? 'Continue as ' : 'Start as ')+label(r);
   $('start').style.background = rcol(r); $('start').disabled = !db; setProg(); drawRaters();
 }
@@ -363,12 +404,28 @@ function firstOpen(from){ const n = view.length; for (let k = 0; k < n; k++){ co
 function nextOpen(){ if (mode === 'practice') return; const i = firstOpen((cur+1) % view.length); if (i < 0) msg('Every '+NOUN+' of this round is answered.', 'ok'); else goto(i); }
 
 function openQ(){ return qsOf(item()).find(q => !st[q.key]); }
+// bullet rules (kit "yes" / "no" lists, at most 15 words a line): two or more lines mean "any one of these"
+function listEl(pts){ const ul = document.createElement('ul'); pts.forEach(p => { const li = document.createElement('li'); li.textContent = p; ul.append(li); }); return ul; }
+function ruleList(pts){
+  if (pts.length < 2) return [listEl(pts)];
+  const s = document.createElement('div'); s.className = 'any'; s.textContent = 'any one of these:'; return [s, listEl(pts)];
+}
+function rulesEl(q){
+  if (!q.yes || !q.no){ const h = document.createElement('div'); h.className = 'qh'; h.textContent = q.hint || ''; return h; }
+  const g = document.createElement('div'); g.className = 'rules';
+  [['y', q.yes, '✅ Yes if'], ['n', q.no, '❌ No if']].forEach(([c, pts, t]) => {
+    const d = document.createElement('div'); d.className = c;
+    const h = document.createElement('h4'); h.textContent = t+(pts.length > 1 ? ' any one:' : ':');
+    d.append(h, listEl(pts)); g.append(d);
+  });
+  return g;
+}
 function buildQs(qs){
   const host = $('qs'); host.innerHTML = '';
   qs.forEach((q, i) => {
     const box = document.createElement('div'); box.className = 'q'; box.id = 'q_'+q.key;
     const l = document.createElement('div'); l.className = 'ql'; l.textContent = (i+1)+'. '+q.label;
-    const h = document.createElement('div'); h.className = 'qh'; h.textContent = q.hint || '';
+    const h = rulesEl(q);
     const yns = document.createElement('div'); yns.className = 'yns'; yns.id = 'yn_'+q.key;
     box.append(l, h, yns); host.append(box);
   });
@@ -383,6 +440,8 @@ function draw(){
       b.append(s, kb); b.onclick = () => answer(q.key, v); h.append(b);
     });
     $('q_'+q.key).style.opacity = (ro || !open || open.key === q.key || st[q.key]) ? 1 : .55;
+    // bullet rules show only for the question being answered, so every Yes / No button stays above the fold
+    $('q_'+q.key).classList.toggle('closed', !(ro || !open || open.key === q.key));
   });
 }
 function showFeedback(){
