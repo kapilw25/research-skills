@@ -256,7 +256,7 @@ ROUNDS.forEach(r => { BY[r.key] = ITEMS.filter(it => it.round === r.key); const 
 const MARKABLE = {t_ins: 'instruction', t_req: 'request', t_reply: 'reply'};
 let db = null, user = null, uid = null, isOwner = false, cur = 0, st = null, tIn = Date.now(), saving = false, rater = null;
 let tab = (ROUNDS.find(r => !r.locked) || ROUNDS[0]).key, view = BY[tab];
-let mode = 'real', pq = [], pi = 0, feedback = false, turnStart = 0, secs = [], contTab = null, contLevel = false;
+let mode = 'real', pq = [], pi = 0, feedback = false, turnStart = 0, contTab = null, contLevel = false;
 let tts = null, ttsOff = false, speaking = false, speakSeq = 0, stopAsked = false, lastSel = '', marks = {};
 const offered = new Set(), pend = {}, all = {}; RATERS.forEach(r => all[r] = {});
 let ownerRows = [];
@@ -285,8 +285,6 @@ const cnt = (r, list) => list.filter(it => complete(it, all[r][it.id])).length;
 const locked = () => !!RK[tab].locked;
 const levelOf = i => { const k = CUTS[tab].findIndex(c => i < c); return k < 0 ? NLEV : k+1; };
 const levelRange = lv => [lv > 1 ? CUTS[tab][lv-2] : 0, CUTS[tab][lv-1]];
-function fmtMin(s){ const m = Math.round(s/60); return m >= 60 ? Math.floor(m/60)+' h '+(m%60)+' min' : m+' min'; }
-function paceSec(){ if (secs.length < 5) return 0; const a = secs.slice(-20).sort((x, y) => x-y); return a[Math.floor(a.length/2)]; }
 
 function renderTabs(){
   const h = $('tabs'); h.innerHTML = '';
@@ -313,7 +311,7 @@ function openPractice(){
   const ps = PRACTICE.filter(p => !p.round || p.round === tab);
   const k = [kindOf(view[cur])].concat(ps.map(kindOf)).find(x => pset(x, tab).length);
   if (k === undefined) return;
-  if ($('rate').hidden){ turnStart = Date.now(); secs = []; document.body.classList.add('rating'); $('intro').hidden = true; $('done').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); }
+  if ($('rate').hidden){ turnStart = Date.now(); document.body.classList.add('rating'); $('intro').hidden = true; $('done').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); }
   startPractice(k);
 }
 function renderIntro(){
@@ -468,11 +466,9 @@ function answer(key, v){ if (feedback || (mode === 'real' && locked())) return; 
 function setSpeedLabel(){ const slow = $('vid').playbackRate !== 1; $('slow').textContent = slow ? 'Normal speed (S)' : 'Slow '+SLOW+'× (S)'; $('speed').textContent = slow ? 'playing at '+SLOW+'× (slow)' : 'playing at normal speed'; }
 function posLine(){
   if (mode === 'practice') return 'Practice '+(pi+1)+' of '+pq.length+' · not counted';
-  const N = view.length, rn = ROUNDS.length > 1 ? tab+' · ' : '';
-  if (locked()) return rn+'closed, read-only · '+NOUN+' '+(cur+1)+' of '+N;
-  if (NLEV < 2) return rn+NOUN+' '+(cur+1)+' of '+N+' · '+cnt(rater, view)+' of '+N+' done';
-  const lv = levelOf(cur), [a, b] = levelRange(lv), n = cnt(rater, view.slice(a, b)), pace = paceSec();
-  return rn+'level '+lv+' of '+NLEV+' · '+NOUN+' '+(cur+1)+' of '+N+' · '+n+' of '+(b-a)+' done in this level'+(pace ? ' · your pace '+Math.round(pace)+' s per '+NOUN+' · about '+fmtMin((b-a-n)*pace)+' left in level '+lv : '');
+  // Owner, Sat Dec 26 2026 (FactorJEPA): the round, level, done count, pace and time left were "too verbose and confusing";
+  // the progress bars and round chips already show them, so the line keeps only the position.
+  return NOUN+' '+(cur+1)+' of '+view.length;
 }
 function turnLine(){
   if (!TURN_MIN || locked()){ $('turn').hidden = true; return; }
@@ -568,7 +564,7 @@ async function save(){
   if (practice) rec.practice = true;
   try {
     await db.doc('answers/'+uid+'/items/'+k).set(rec);
-    all[rater][it.id] = rec; pend[k] = 0; if (!wasComplete && !practice) secs.push(took);
+    all[rater][it.id] = rec; pend[k] = 0;
     await db.doc('answers/'+uid).set({updated_at: rec.saved_at, v: CFG.record_v});
     if (practice){ showFeedback(); navState(); return; }
     setProg(); fillJump(); afterSave(wasComplete);
@@ -662,7 +658,7 @@ $('cont').onclick = () => {
   if (contTab){ const k = contTab; contTab = null; setTab(k); return; }
   contLevel = false; fillJump(); const lv = levelOf(cur), i = firstOpen(levelRange(Math.min(NLEV, lv+1))[0]); goto(i < 0 ? 0 : i);
 };
-$('start').onclick = () => { if (!rater) return; turnStart = Date.now(); secs = []; document.body.classList.add('rating'); $('intro').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); const k = locked() ? 0 : firstOpen(0); goto(k < 0 ? 0 : k); };
+$('start').onclick = () => { if (!rater) return; turnStart = Date.now(); document.body.classList.add('rating'); $('intro').hidden = true; $('rate').hidden = false; window.scrollTo(0, 0); fillJump(); const k = locked() ? 0 : firstOpen(0); goto(k < 0 ? 0 : k); };
 setInterval(() => { if (rater && !$('rate').hidden) turnLine(); }, 30000);
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -731,11 +727,14 @@ async function ownerRefresh(){
   try {
     const rows = await collect(); ownerRows = rows; drawBars(rows);
     if (!rows.length){ const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = ROUNDS.length+3; td.textContent = 'No rater has saved anything yet.'; tr.append(td); tb.append(tr); }
+    // Owner, Sat Dec 26 2026 (FactorJEPA): "remove [the account name] from rater<1,2,3> ... those 3 are my friends": the raters sit at the
+    // owner's laptop, so the account name is shown only when answers come from more than one account.
+    const manyAcc = new Set(rows.map(x => x.account)).size > 1;
     rows.forEach(x => {
       const last = x.answers.map(a => a.saved_at || '').sort().pop() || '';
       const tr = document.createElement('tr');
       const per = ROUNDS.map(rd => { const n = x.answers.filter(a => BY_ID[a.item_id] && BY_ID[a.item_id].round === rd.key && REAL.has(a.item_id) && complete(BY_ID[a.item_id], a)).length; return n+' / '+BY[rd.key].length; });
-      [label(x.rater)+' ('+x.account_name+')', ...per, practiceCell(x.answers), last.replace('T', ' ').slice(0, 16)].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
+      [label(x.rater)+(manyAcc ? ' ('+x.account_name+')' : ''), ...per, practiceCell(x.answers), last.replace('T', ' ').slice(0, 16)].forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
       tb.append(tr);
     });
     $('omsg').textContent = rows.length+' rater row(s).';

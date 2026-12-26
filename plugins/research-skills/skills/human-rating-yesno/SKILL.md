@@ -49,14 +49,16 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ status; "Switch rater" and "Next rater" hand the seat on         │
 │ Layout while rating          │ compact header, the clip or text fills the free width and        │
 │                              │ height, the question column sits beside it, nothing below the    │
-│                              │ fold                                                             │
+│                              │ fold; the line above the clip shows only "clip n of N" (round,   │
+│                              │ level, done count and pace are on the bars and chips already)    │
 │ Storage                      │ claude.ai Artifact db: answers/<account>/items/<rater>_<item>;   │
 │                              │ answers saved by older pages (flat keys, no rater field) are     │
 │                              │ read too, so a republished page keeps every earlier answer       │
 │ Owner panel                  │ a green and pink progress bar per rater and round with a white   │
 │                              │ tick at each level's end, plus an "all N" row (items every       │
-│                              │ rater finished); one table row per rater and account (done per   │
-│                              │ round, practice same as the owner's, last save); "Export         │
+│                              │ rater finished); one table row per rater (done per round,        │
+│                              │ practice same as the owner's, last save), with the account name  │
+│                              │ only when answers come from more than one account; "Export       │
 │                              │ answers (JSON)" downloads every round in one file                │
 └──────────────────────────────┴──────────────────────────────────────────────────────────────────┘
 ```
