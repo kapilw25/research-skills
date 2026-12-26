@@ -19,18 +19,20 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ with an optional instruction line above the request              │
 │ Questions                    │ 1 to 3 yes/no questions per item, from kit.json; items with a    │
 │                              │ "kind" get that kind's question set, its title shown above it    │
-│ Rounds (tabs)                │ one tab per round: a finished round stays on the page next to    │
-│                              │ the new one, and "locked" makes it read-only (answers shown,     │
-│                              │ Yes/No greyed); the first open round is the one that opens       │
+│ Rounds (tabs)                │ one tab per round, its title only (counts are on the bars): a    │
+│                              │ finished round stays next to the new one; "locked" makes it      │
+│                              │ read-only (answers shown, Yes/No greyed); the first open round   │
+│                              │ opens                                                            │
 │ Levels                       │ each round splits into equal levels (kit "levels"); the page     │
 │                              │ pauses at a level's end: review, continue, or next rater         │
 │ Toolbar                      │ First, Back, Next, Last, Next unanswered, Switch rater, each in  │
-│                              │ its own colour with white text, greyed when it cannot move; a    │
-│                              │ position line (round, level, n of N done, pace, time left)       │
+│                              │ its own colour with white text, greyed when it cannot move; one  │
+│                              │ short position line, "clip n of N"; one progress bar on top      │
 │ Rater colours                │ each rater button has its own colour (blue, purple, orange ...), │
 │                              │ the same in the header and in the owner's bars                   │
 │ Turn timer                   │ optional (kit "turn_minutes"): "Your turn: n of N min", then a   │
-│                              │ hand-over prompt, for one shared laptop                          │
+│                              │ hand-over prompt; leave it out unless raters truly share one     │
+│                              │ seat (FactorJEPA dropped it Sat Dec 26 2026: it stops nothing)   │
 │ Keys                         │ Y / N answer the next open question; after the last answer the   │
 │                              │ item saves and the next one loads (an edited answer saves in     │
 │                              │ place). ← / → one back or forward, P plays selected words;       │
@@ -40,9 +42,10 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ (default 1.5x); plays are counted and saved per item             │
 │ Practice round               │ a few items with the owner's answers before the first item of    │
 │                              │ each question set; saved with practice=true, never counted; a    │
-│                              │ 🎯 Practice button beside the round tabs opens it any time and   │
-│                              │ shows "n of N done"; inside it, numbered chips (green when done) │
-│                              │ and Previous / Next / Skip buttons replace the round's buttons   │
+│                              │ 🎯 Practice button (title only) beside the round tabs; it         │
+│                              │ opens the practice any time; inside it, numbered chips (green    │
+│                              │ when done) and Previous / Next / Skip buttons replace the        │
+│                              │ round's buttons                                                  │
 │ Own marks                    │ text items: H turns selected words yellow for that rater only;   │
 │                              │ reset on the next item and never saved                           │
 │ Raters on one laptop         │ one button per rater (default rater1-3) with "done" / "n of N"   │

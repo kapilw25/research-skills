@@ -67,7 +67,6 @@ p{margin:0 0 10px}
 #review{background:#2563eb}#cont{background:#1f7a3a}#nextrater{background:#374151}#orefresh{background:#0369a1}#oexport{background:#1f7a3a}
 .tabs{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
 .tabs button{font:inherit;font-weight:700;text-align:left;cursor:pointer;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 14px;min-height:44px}
-.tabs small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tabs button[aria-pressed=true] small{color:var(--bg);opacity:.85}
 .rate{display:grid;gap:22px}
@@ -76,8 +75,6 @@ p{margin:0 0 10px}
 .pos{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:6px}
 .turn{font-size:14px;color:var(--mute);margin:0 0 8px}
 .turn.bad{color:var(--warn);font-weight:700}
-.lvl{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 0 12px}
-.lvl i{display:block;height:100%;width:0;background:var(--done)}
 @media(min-width:860px){.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}.player{position:sticky;top:12px}}
 @media(max-width:859px){.player{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}}
 @media(max-width:859px){body.text .player{position:static;border-bottom:0;padding-block:0}}
@@ -191,7 +188,6 @@ body.rating main{max-width:none;padding-block:10px 24px}
     <button class="btn c" id="prac" hidden>Practice again</button>
   </div>
   <p class="turn" id="turn" hidden></p>
-  <div class="lvl" aria-hidden="true"><i id="lbar"></i></div>
   <div class="grid">
     <div class="player">
       <video id="vid" class="vonly" muted loop playsinline autoplay controls preload="auto"></video>
@@ -292,17 +288,15 @@ function renderTabs(){
   h.hidden = ROUNDS.length < 2 && !ps.length;
   if (ROUNDS.length > 1) ROUNDS.forEach(r => {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', r.key === tab && !inPractice ? 'true' : 'false');
-    const n = BY[r.key].length; b.textContent = r.title;
-    const s = document.createElement('small'); s.textContent = plural(n, NOUN)+(NLEV > 1 ? ' · level 1 = first '+CUTS[r.key][0] : '')+(r.locked ? ' · closed, read-only' : '')+(r.note ? ' · '+r.note : '');
-    b.append(s); b.onclick = () => setTab(r.key); h.append(b);
+    // titles only (owner, Sat Dec 26 2026, FactorJEPA: the grey line of counts, levels and notes under each chip went; the bars
+    // carry the counts)
+    b.textContent = r.title; b.onclick = () => setTab(r.key); h.append(b);
   });
-  // the practice round as its own button: open it any time, see how many practice items this rater has done
+  // the practice round as its own button: open it any time
   if (ps.length){
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ptab'; b.setAttribute('aria-pressed', inPractice ? 'true' : 'false');
-    const done = rater ? ps.filter(p => complete(p, all[rater][p.id])).length : 0;
     b.textContent = '🎯 Practice'+(ROUNDS.length > 1 ? ' · '+tab : '');
-    const s = document.createElement('small'); s.textContent = plural(ps.length, NOUN)+' · not counted · '+(rater ? done+' of '+ps.length+' done' : 'pick a rater first');
-    b.append(s); b.onclick = openPractice; h.append(b);
+    b.onclick = openPractice; h.append(b);
   }
 }
 function openPractice(){
@@ -497,8 +491,6 @@ function navState(){
   }
   renderTabs();
   $('pos').textContent = posLine(); turnLine();
-  const lv = levelOf(cur), [a, b] = NLEV > 1 ? levelRange(lv) : [0, view.length];
-  $('lbar').style.width = (mode === 'real' && b > a ? 100*cnt(rater, view.slice(a, b))/(b-a) : 0)+'%';
 }
 function render(){
   const it = item(), real = mode === 'real', a = real ? all[rater][it.id] : null, qs = qsOf(it);
