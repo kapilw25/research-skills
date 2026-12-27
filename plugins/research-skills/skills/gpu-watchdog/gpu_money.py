@@ -22,9 +22,21 @@ print(json.dumps({"credit": u.get("credit"), "topup": bool(u.get("balance_thresh
 """
 
 
-def verdict(d, mine, now, end):
-    """(text, enough) from the credit, every running box's price per hour and the time the jobs end."""
+def observed(hist, now, credit):
+    """Dollars per hour the credit really fell over the last 30 minutes to 6 hours (traffic and disks are not in the box price), or None. A top-up
+    in between (the credit rose) starts the count again."""
+    rows = [(t, c) for t, c in hist if now - 6 * 3600 <= t] + [(now, credit)]
+    for i in range(len(rows) - 1, 0, -1):
+        if rows[i][1] > rows[i - 1][1] + 0.01:
+            rows = rows[i:]
+            break
+    return (rows[0][1] - credit) / (now - rows[0][0]) * 3600 if now - rows[0][0] >= 1800 else None
+
+
+def verdict(d, mine, now, end, seen=None):
+    """(text, enough) from the credit, the larger of the boxes' listed price and the observed fall per hour, and the time the jobs end."""
     burn = sum(p for _, st, p in d["boxes"] if st == "running")
+    burn = max(burn, seen or 0)
     others = [i for i, st, _ in d["boxes"] if st == "running" and i != mine]
     if not burn:
         return f"credit ${d['credit']:.2f}, no running box", True
@@ -45,6 +57,9 @@ def selftest():
     d = {"credit": 28.6, "topup": True, "topup_at": 20, "boxes": [[1, "running", 1.08], [2, "running", 1.37], [3, "exited", 9.0]]}
     r = [verdict(d, 1, now, now + dt.timedelta(hours=18))[1] is False, verdict(d, 1, now, now + dt.timedelta(hours=8))[1] is True,
          verdict({**d, "boxes": [[1, "running", 1.08]]}, 1, now, now + dt.timedelta(hours=18))[1] is True, verdict({**d, "boxes": []}, 1, now, None)[1] is True]
+    h = [(0, 30.0), (1800, 28.0), (3600, 26.0)]
+    r += [abs(observed(h, 5400, 24.0) - 4.0) < 1e-6, observed(h[2:], 4000, 25.9) is None, abs(observed([*h, (3700, 46.0)], 7300, 44.0) - 2.0) < 1e-6,
+          verdict(d, 1, now, now + dt.timedelta(hours=8), 6.0)[1] is False]
     print(f"selftest {sum(r)} of {len(r)} PASS")
     return 0 if all(r) else 1
 
@@ -70,7 +85,13 @@ def main(a):
         end = dt.datetime.fromisoformat(a[a.index("--until") + 1]).astimezone()
     elif os.path.exists(cache):
         end = dt.datetime.fromisoformat(open(cache).read().strip()).astimezone()
-    text, ok = verdict(json.loads(r.stdout.strip().split("\n")[-1]), m.get("instance"), now, end)
+    d = json.loads(r.stdout.strip().split("\n")[-1])
+    log = os.path.expanduser(f"~/.cache/gpu-watchdog/{m['provider']}_credit.log")      # one account, whatever the box
+    os.makedirs(os.path.dirname(log), exist_ok=True)
+    hist = [tuple(map(float, ln.split())) for ln in open(log)] if os.path.exists(log) else []
+    seen = observed(hist, now.timestamp(), d["credit"])
+    open(log, "a").write(f"{now.timestamp():.0f} {d['credit']:.4f}\n")
+    text, ok = verdict(d, m.get("instance"), now, end, seen)
     print(text)
     return 0 if ok else 2
 
