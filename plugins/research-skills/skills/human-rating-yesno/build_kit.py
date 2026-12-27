@@ -22,6 +22,9 @@ kit.json (unknown keys are refused):
               turn_minutes   show "Your turn: n of N min" and ask for a hand-over after N minutes (one shared laptop)
               legacy_rater   the rater that answers saved by an old page without a rater field belong to
               intro_points   ["🎬 Each clip is 3 to 5 seconds of street video.", ...] the intro as bullets (<= 15 words each)
+              full_clips_dir clip kits: a folder of <item id>.mp4 copies at full size, one for every clip the page serves
+                             (practice too); the page plays the small clips and its Download clip button saves these
+              answers_only   true: a saved answer holds the answers and nothing counted (no seconds, no plays)
   a question may add "yes": [...] and "no": [...]: bullet lines of <= 15 words, shown as a green Yes list and a red No
   list in place of the hint text (two or more lines read "any one of these"); "hint" stays the full sentence for exports
 items.json, clips: [{"id": "h001", "clip": "/abs/path/h001.mp4", "kind"?: "<kind>", "round"?: "<round>"}, ...]
@@ -46,10 +49,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KIT_REQUIRED = {"kit_id", "title", "intro", "questions", "raters", "shuffle_seed"}
 KIT_CLIP_ONLY = {"legend", "slow_rate"}
-KIT_OPTIONAL = {"question_sets", "practice", "rounds", "levels", "turn_minutes", "legacy_rater", "intro_points"}
+KIT_OPTIONAL = {"question_sets", "practice", "rounds", "levels", "turn_minutes", "legacy_rater", "intro_points",
+                "full_clips_dir", "answers_only"}
 ROUND_KEYS = {"key", "title", "note", "questions", "locked", "already_published"}
 TEXT_FIELDS = ("instruction", "request", "reply")
 MAX_CLIP_BYTES = 15 * 1024 * 1024   # Artifact limit per binary file
+PACK_BYTES = 24 * 1024 * 1024       # full-size copies per pack file (an Artifact file holds at most 32 MiB)
 MAX_FILES_PER_PUBLISH = 250         # one publish sends at most 255 files; the page counts as one
 RECORD_V = 4                        # answers this page saves; older pages saved v 2 (flat keys) and v 3 (nested answers)
 MAIN_ROUND = "main"                 # the one round of a kit without "rounds"
@@ -123,6 +128,10 @@ def load_kit(p):
     if "turn_minutes" in kit and (isinstance(kit["turn_minutes"], bool) or not isinstance(kit["turn_minutes"], (int, float))
                                   or kit["turn_minutes"] <= 0):
         fail("turn_minutes must be a positive number of minutes")
+    if "answers_only" in kit and not isinstance(kit["answers_only"], bool):
+        fail("answers_only must be true or false")
+    if "full_clips_dir" in kit and not (isinstance(kit["full_clips_dir"], str) and Path(kit["full_clips_dir"]).is_dir()):
+        fail(f"full_clips_dir must be an existing folder of <item id>.mp4 copies: {kit['full_clips_dir']!r}")
     if "legacy_rater" in kit and kit["legacy_rater"] not in kit["raters"]:
         fail(f"legacy_rater {kit['legacy_rater']!r} is not one of the raters {kit['raters']}")
     return kit
@@ -320,6 +329,11 @@ def selftest():
     for i in (1, 2):
         (tmp / "clips" / f"c{i}.mp4").write_bytes(b"clip %d" % i)
     (tmp / "p1.mp4").write_bytes(b"practice clip")
+    (tmp / "full").mkdir()
+    (tmp / "full_part").mkdir()
+    for n in ("c1", "c2", "p1"):
+        (tmp / "full" / f"{n}.mp4").write_bytes(b"full-size %s" % n.encode())
+    (tmp / "full_part" / "c1.mp4").write_bytes(b"full-size c1")
     q = [{"key": "a", "label": "A?", "hint": "Yes if A."}]
     clip = {"kit_id": "t", "title": "T", "intro": "i", "questions": q, "legend": [], "raters": ["rater1", "rater2"], "slow_rate": 0.5,
             "shuffle_seed": 0, "practice": [{"id": "p1", "clip": str(tmp / "p1.mp4"), "key": {"a": "no"}, "why": "w"}]}
@@ -361,6 +375,11 @@ def selftest():
                 and [it["clip"] for it in c["items"][:2]] == ["clips/h1.mp4", "clips/h2.mp4"] and sorted(files) == ["clips/c1.mp4", "clips/c2.mp4"]
                 and [it["round"] for it in c["items"]] == ["R1", "R1", "R2", "R2"] and c["record_v"] == RECORD_V)
 
+    def full_ok():   # every copy cut out of its pack by [pack, offset, length] is byte for byte the source copy
+        c = built_cfg()
+        packs = [(tmp / "out" / p).read_bytes() for p in c["full_packs"]]
+        return all(packs[p][o:o + n] == (tmp / "full" / f"{i}.mp4").read_bytes() for i, (p, o, n) in c["full"].items())
+
     cases = [("clip kit with practice builds", run(clip) == "built" and len(built_cfg()["practice"]) == 1
               and [r["key"] for r in built_cfg()["rounds"]] == [MAIN_ROUND] and built_cfg()["levels"] == 1),
              ("text kit with a question set builds", run(text, items) == "built" and built_cfg()["items"][1]["kind"] == "ax"),
@@ -390,7 +409,12 @@ def selftest():
              ("a bullet over 15 words", run(clip, edit=lambda k: k.update(
                  questions=[dict(q[0], yes=[" ".join(["word"] * 16)], no=["No."])])) == "refused"),
              ("yes bullets without no bullets", run(clip, edit=lambda k: k.update(questions=[dict(q[0], yes=["Yes."])])) == "refused"),
-             ("an intro point over 15 words", run(clip, edit=lambda k: k.update(intro_points=[" ".join(["w"] * 16)])) == "refused")]
+             ("an intro point over 15 words", run(clip, edit=lambda k: k.update(intro_points=[" ".join(["w"] * 16)])) == "refused"),
+             ("full-size copies and answers_only build", run(clip, edit=lambda k: k.update(full_clips_dir=str(tmp / "full"), answers_only=True))
+              == "built" and sorted(built_cfg()["full"]) == ["c1", "c2", "p1"] and built_cfg()["answers_only"] is True
+              and built_cfg()["full_packs"] == ["clips_full/pack01.mp4"] and full_ok()),
+             ("a full-size copy missing", run(clip, edit=lambda k: k.update(full_clips_dir=str(tmp / "full_part"))) == "refused"),
+             ("full_clips_dir on a text kit", run(text, items, lambda k: k.update(full_clips_dir=str(tmp / "full"))) == "refused")]
     bad = [n for n, ok in cases if not ok]
     print(f"selftest {len(cases) - len(bad)}/{len(cases)}" + (f" FAILED {bad}" if bad else ""))
     shutil.rmtree(tmp)
@@ -414,8 +438,8 @@ def main():
             fail(f"clip kits need {sorted(KIT_CLIP_ONLY)} in kit.json")
         if not (0 < float(kit["slow_rate"]) <= 1):
             fail("slow_rate must be in (0, 1]")
-    elif KIT_CLIP_ONLY & set(kit):
-        fail(f"text kits have no clips: drop {sorted(KIT_CLIP_ONLY & set(kit))} from kit.json")
+    elif (KIT_CLIP_ONLY | {"full_clips_dir"}) & set(kit):
+        fail(f"text kits have no clips: drop {sorted((KIT_CLIP_ONLY | {'full_clips_dir'}) & set(kit))} from kit.json")
     check_rounds(kit, items, kit.get("practice", []))
     check_kinds(kit, items)
     practice = load_practice(kit, mode, items)
@@ -436,6 +460,34 @@ def main():
             dst = out / "clips" / f"{it['id']}.mp4"
             shutil.copyfile(it["clip"], dst)
             files[f"clips/{it['id']}.mp4"] = str(dst.resolve())
+        if "full_clips_dir" in kit:   # Download clip saves these: every clip the page serves needs its full-size copy
+            # packed end to end into a few files (an Artifact version holds at most 512 files; FactorJEPA, Dec 26 2026, had
+            # 420 clips already), each copy found by [pack, byte offset, length] and cut out of its pack by the page
+            (out / "clips_full").mkdir(parents=True, exist_ok=True)
+            need = [it for it in items if not published(kit, it)] + practice
+            lack = [it["id"] for it in need if not (Path(kit["full_clips_dir"]) / f"{it['id']}.mp4").is_file()]
+            if lack:
+                fail(f"full_clips_dir has no copy for {len(lack)} clips, e.g. {lack[:3]}")
+            packs, full_at, size, fh = [], {}, 0, None
+            try:
+                for it in need:
+                    data = (Path(kit["full_clips_dir"]) / f"{it['id']}.mp4").read_bytes()
+                    if len(data) > MAX_CLIP_BYTES:
+                        fail(f"full-size copy of {it['id']} is over {MAX_CLIP_BYTES // 2**20} MiB")
+                    if fh is None or size + len(data) > PACK_BYTES:
+                        if fh:
+                            fh.close()
+                        # .mp4: the Artifact server reads a pack's first bytes (the first clip's) as video and refuses .bin
+                        packs.append(f"clips_full/pack{len(packs) + 1:02d}.mp4")
+                        fh, size = open(out / packs[-1], "wb"), 0
+                    fh.write(data)
+                    full_at[it["id"]] = [len(packs) - 1, size, len(data)]
+                    size += len(data)
+            finally:
+                if fh:
+                    fh.close()
+            for p in packs:
+                files[p] = str((out / p).resolve())
     else:
         out.mkdir(parents=True, exist_ok=True)
     cfg = {"kit_id": kit["kit_id"], "title": kit["title"], "intro": kit["intro"], "intro_points": kit.get("intro_points", []),
@@ -444,6 +496,8 @@ def main():
            "slow_rate": float(kit["slow_rate"]) if mode == "clip" else None,
            "rounds": rounds, "levels": kit.get("levels", 1), "turn_minutes": kit.get("turn_minutes"),
            "legacy_rater": kit.get("legacy_rater"), "record_v": RECORD_V,
+           "full": full_at if "full_clips_dir" in kit else {}, "full_packs": packs if "full_clips_dir" in kit else [],
+           "answers_only": kit.get("answers_only", False),
            "items": [page_item(kit, it, mode) for it in items],
            "practice": [dict(page_item(kit, p, mode), key=p["key"], why=p["why"]) for p in practice]}
     blob = json.dumps(cfg, ensure_ascii=False).replace("<", "\\u003c")

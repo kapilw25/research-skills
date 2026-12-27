@@ -167,7 +167,7 @@ body.rating main{max-width:none;padding-block:10px 24px}
     <li>🤔 Go with your first impression; when unsure, answer <b>No</b>.</li>
     <li>⌨ <kbd>Y</kbd> / <kbd>N</kbd> answer the current question; the page moves on by itself.</li>
     <li class="vonly">🔁 <kbd>R</kbd> replays the clip; <kbd>S</kbd> switches slow and normal speed.</li>
-    <li class="vonly dlonly" hidden>⬇ Download clip saves the clip to pause and zoom in your own player; keep it to yourself and answer here.</li>
+    <li class="vonly dlonly" hidden>⬇ Download clip saves a sharper, full-size copy to pause and zoom in your own player; keep it to yourself and answer here.</li>
     <li>↔ <kbd>←</kbd> / <kbd>→</kbd> go one back or forward.</li>
     <li id="hlev" hidden></li>
     <li>🤐 Do not discuss what you see with the other raters until everyone is done.</li>
@@ -255,7 +255,8 @@ let db = null, user = null, uid = null, isOwner = false, cur = 0, st = null, tIn
 let tab = (ROUNDS.find(r => !r.locked) || ROUNDS[0]).key, view = BY[tab];
 let mode = 'real', pq = [], pi = 0, feedback = false, turnStart = 0, contTab = null, contLevel = false;
 let tts = null, ttsOff = false, speaking = false, speakSeq = 0, stopAsked = false, lastSel = '', marks = {};
-const offered = new Set(), pend = {}, pendDl = {}, all = {}; RATERS.forEach(r => all[r] = {});
+const offered = new Set(), pend = {}, all = {}; RATERS.forEach(r => all[r] = {});
+const FULL = new Set(Object.keys(CFG.full || {})); let canDl = false;   // ids with a full-size copy in a pack (kit full_clips_dir)
 let ownerRows = [];
 
 document.body.classList.add(TEXT ? 'text' : 'video');
@@ -502,6 +503,7 @@ function render(){
     $('t_req').textContent = it.request; $('t_reply').textContent = it.reply; $('t_reply').scrollTop = 0; $('spec').scrollTop = 0;
   } else {
     const v = $('vid'); v.defaultPlaybackRate = SLOW; v.src = it.clip; v.playbackRate = SLOW; setSpeedLabel(); v.play().catch(() => {});
+    $('dlclip').hidden = !(canDl && FULL.has(it.id));
   }
   const t = kindOf(it) ? SETS[it.kind].title : ''; $('qset').textContent = t; $('qset').hidden = !t;
   buildQs(qs);
@@ -551,14 +553,14 @@ async function save(){
   if (!db || !uid){ if (practice) showFeedback(); msg('Answers cannot be saved here: open the page signed in to claude.ai.', 'err'); return; }
   const k = rater+'_'+it.id, prev = all[rater][it.id], wasComplete = !practice && complete(it, prev); saving = true;
   const took = Math.round((Date.now()-tIn)/1000);
-  const rec = {item_id: it.id, rater: rater, answers: Object.assign({}, st), seconds: ((prev && prev.seconds) || 0) + took,
-               plays: ((prev && prev.plays) || 0) + (pend[k] || 0), saved_at: new Date().toISOString(), v: CFG.record_v};
-  const nDl = ((prev && prev.downloads) || 0) + (pendDl[k] || 0); if (nDl) rec.downloads = nDl;
+  const rec = {item_id: it.id, rater: rater, answers: Object.assign({}, st), saved_at: new Date().toISOString(), v: CFG.record_v};
+  // answers_only (kit option; FactorJEPA owner, Sat Dec 26 2026: "STOP COUNTing ... anything else except answers"): no seconds, no plays
+  if (!CFG.answers_only){ rec.seconds = ((prev && prev.seconds) || 0) + took; rec.plays = ((prev && prev.plays) || 0) + (pend[k] || 0); }
   if (it.round) rec.round = it.round;
   if (practice) rec.practice = true;
   try {
     await db.doc('answers/'+uid+'/items/'+k).set(rec);
-    all[rater][it.id] = rec; pend[k] = 0; pendDl[k] = 0;
+    all[rater][it.id] = rec; pend[k] = 0;
     await db.doc('answers/'+uid).set({updated_at: rec.saved_at, v: CFG.record_v});
     if (practice){ showFeedback(); navState(); return; }
     setProg(); fillJump(); afterSave(wasComplete);
@@ -644,16 +646,21 @@ $('first').onclick = () => goto(0); $('back').onclick = back; $('fwd').onclick =
 $('jump').onchange = e => { e.target.blur(); goto(parseInt(e.target.value, 10)); };
 $('slow').onclick = () => { const v = $('vid'); v.playbackRate = v.playbackRate === 1 ? SLOW : 1; setSpeedLabel(); };
 $('replay').onclick = () => { const v = $('vid'); v.currentTime = 0; v.play().catch(() => {}); };
-// Download clip (owner ask, Sat Dec 26 2026, FactorJEPA: a rater could not see a clip well enough on the page): the same file the
-// page plays, named by its item id only, saved through the downloads capability; each saved copy is counted with the answer
+// Download clip (FactorJEPA owner, Sat Dec 26 2026: "The page plays 320 BUT, DOWNLOAD the video at HIGHEST QUALITY"): the
+// full-size copy of the clip on screen (same boxes and times), cut out of its pack file (CFG.full[id] = [pack, offset, length];
+// the first download of a pack fetches the whole pack once), named by its item id only, saved through the downloads capability.
+// Nothing about it is saved or counted.
+const packGet = {};
 $('dlclip').onclick = async () => {
-  const dl = await use('downloads'), it = item(), k = rater ? rater+'_'+it.id : null;
-  if (!dl){ msg('Download is not available in this view.', 'err'); return; }
+  const dl = await use('downloads'), it = item();
+  if (!dl || !FULL.has(it.id)){ msg('Download is not available for this clip here.', 'err'); return; }
+  const [p, off, len] = CFG.full[it.id];
   try {
-    const r = await fetch($('vid').currentSrc || it.clip); if (!r.ok) throw {code: 'fetch '+r.status};
-    await dl.save({filename: it.id+'.mp4', data: await r.blob()});
-    if (k) pendDl[k] = (pendDl[k] || 0) + 1;
-    msg('Clip saved as '+it.id+'.mp4: watch it in your own player, keep it to yourself, then answer here.', 'ok');
+    if (!packGet[p]){ msg('Getting the full-size clips (first time only, a few seconds)...', '');
+      packGet[p] = fetch(CFG.full_packs[p]).then(r => { if (!r.ok) throw {code: 'fetch '+r.status}; return r.blob(); }); }
+    const pack = await packGet[p].catch(e => { packGet[p] = null; throw e; });
+    await dl.save({filename: it.id+'.mp4', data: pack.slice(off, off+len, 'video/mp4')});
+    msg('Saved '+it.id+'.mp4 at full size: watch it in your own player, keep it to yourself, then answer here.', 'ok');
   } catch (e) { msg((e && e.code) === 'declined' ? 'Download cancelled.' : 'Download failed ('+((e && e.code) || 'error')+').', 'err'); }
 };
 $('switch').onclick = () => { if (speaking) stopSpeak(); mode = 'real'; feedback = false; document.body.classList.remove('rating'); $('rate').hidden = true; $('done').hidden = true; $('intro').hidden = false; rater = null; whoLine(); $('start').disabled = true; $('start').style.background = ''; $('start').textContent = 'Pick a rater first'; setProg(); drawRaters(); window.scrollTo(0, 0); if (isOwner) ownerRefresh(); };
@@ -758,7 +765,7 @@ async function ownerExport(){
     practice_ids: PRACTICE.map(x => x.id), exported_at: new Date().toISOString(),
     note: 'one file for every round: analyze one round at a time (analyze.py --round <key>); practice=true marks practice answers (ids in practice_ids), never counted; plays = times the rater played selected words aloud on that item before its last save; answers saved by an older page are given in the same shape',
     raters: rows.map(x => ({rater: x.rater, account: x.account, answers: x.answers.map(a => ({item_id: a.item_id, round: BY_ID[a.item_id].round || null, answers: a.answers, seconds: a.seconds,
-      plays: typeof a.plays === 'number' ? a.plays : null, downloads: a.downloads || 0, practice: !!a.practice, saved_at: a.saved_at || null}))}))}, null, 1);
+      plays: typeof a.plays === 'number' ? a.plays : null, practice: !!a.practice, saved_at: a.saved_at || null}))}))}, null, 1);
   const ta = $('ojson'); ta.hidden = false; ta.value = out;
   const dl = await use('downloads');
   if (dl){ try { await dl.save({filename: CFG.kit_id+'_answers.json', data: out}); $('omsg').textContent = 'Exported '+rows.length+' rater row(s); the JSON is also in the box below.'; } catch (e) { $('omsg').textContent = 'Download not saved; copy the JSON from the box below.'; } }
@@ -773,8 +780,9 @@ async function boot(){
   // read-aloud is for text items; a clip kit has nothing long to read, so it shows no Play and asks for no tts capability
   if (TEXT) use('tts').then(t => { tts = t; if (tts) tts.onState(({state}) => setPlaying(state !== 'idle')); if (!ttsOff && (tts || window.speechSynthesis)) showPlay(true); })
             .catch(e => say('Reading aloud is not available here ('+((e && e.code) || 'error')+').'));
-  // clip kits: Download clip shows only where the downloads capability answers
-  if (!TEXT) use('downloads').then(d => { if (d){ $('dlclip').hidden = false; document.querySelectorAll('.dlonly').forEach(x => x.hidden = false); } });
+  // clip kits with full-size copies: Download clip shows only where the downloads capability answers
+  if (!TEXT && FULL.size) use('downloads').then(d => { if (d){ canDl = true; document.querySelectorAll('.dlonly').forEach(x => x.hidden = false);
+    if (!$('rate').hidden){ const it = item(); $('dlclip').hidden = !(it && FULL.has(it.id)); } } });
   user = await use('user'); db = await use('db'); uid = user ? await user.id() : null;
   if (user){ const me = await user.me(); isOwner = !!me.isOwner; $('owner').hidden = !isOwner; }
   if (!db || !uid){ clearTimeout(timer); $('who').textContent = 'Not signed in'; im.textContent = 'Sign in to claude.ai to rate: answers are stored per rater.'; im.className = 'msg err'; return; }
