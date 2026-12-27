@@ -1,6 +1,6 @@
 ---
 name: ask-user-question
-description: Route every decision that is genuinely the owner's to make (target venue, scope, which of several valid designs, a trade-off, anything hard to reverse) as a short menu of options, recommended first, each with its pro and con judged only by the project's stated goal. Ground the options in current facts first (repo, logs, WebSearch), and send one picture built from that data so a 5-year-old could answer (issue/fix/tracker, before/after, red and green boxes, a worked example). Ask with AskUserQuestion buttons while the owner is at the screen, or as numbered text with a timer when away; on timeout run the recommended option and say so. Owner-only blockers (a credential, money, a licence) have no default. Use whenever work waits on the owner choosing, and on /ask-user-question.
+description: Route every decision that is genuinely the owner's to make (target venue, scope, which of several valid designs, a trade-off, anything hard to reverse) as a short menu of options, recommended first, each opening with its estimated change in acceptance probability at the project's target conference (pp, up or down), then its pro and con judged only by the project's stated goal. Ground the options in current facts first (repo, logs, WebSearch), and send one picture built from that data so a 5-year-old could answer (issue/fix/tracker, before/after, red and green boxes, a worked example). Ask with AskUserQuestion buttons while the owner is at the screen, or as numbered text with a timer when away; on timeout run the recommended option and say so. Owner-only blockers (a credential, money, a licence) have no default. Use whenever work waits on the owner choosing, and on /ask-user-question.
 argument-hint: <what you are unsure about>
 ---
 
@@ -11,6 +11,7 @@ argument-hint: <what you are unsure about>
 | Key | Holds |
 |---|---|
 | `goal` | the stated goal every option is judged by (one paragraph) |
+| `target` | the paper and the conference every option is scored for (for example "SwiPO at ACL 2027"); missing: the next open deadline in the project's venue list, named in the question |
 | `constraints` | rules that are not the goal but no option may break |
 | `option_lenses` | extra one-line trade-offs every option must carry (for example a deadline or a venue) |
 | `timeout_minutes` | how long a text question waits before the recommended option runs (default 5) |
@@ -47,6 +48,25 @@ Unknown keys are a typo: say so instead of guessing. This file holds only the me
 - Add each of the profile's `option_lenses` as a short line per option.
 - Not a yes-man: when the owner proposed a strategy, still offer the strongest alternatives and say plainly which is better and why.
 - Options come from the owner's goal, not from a reference tool's feature list.
+
+## Step 2a: every option opens with its change in acceptance probability
+
+Owner, Sat Dec 26 2026: "how each option may give always give BOOST [in pp (percentage points) of probability of acceptance] or
+regressions in TARGET conference e.g - ACL for Swipo, ICWM for FactorJEPA".
+
+| 🎓 Part | 🧾 Rule |
+|---|---|
+| ✍️ Form | the option's description starts `<conference>: +2 to +4 pp (estimate).`; a loss is `-1 to -3 pp`, no effect is `0 pp` |
+| ⚖️ Compared with | the same thing for every option: the paper as it stands today, with this decision left undone |
+| 🎯 Reason | the reviewer or chair point it moves, read from a review on disk, or a risk it adds (a missed deadline, a weaker claim) |
+| ➖ Losses | counted inside the range; when an option helps one point and hurts another, name both |
+| 📏 Honesty | always a range and always the word "estimate": nobody has measured it. No review or precedent behind it means `0 pp` or a range that includes 0 |
+| 🥇 Order | the recommended option has the highest middle of its range; if not, one short clause says why |
+| 🚫 Never | a pp figure in a paper, a results table or a log of measured numbers; a gain made up so that a favourite wins |
+
+- Give the starting point once, in the picture or the question: the conference's last published acceptance rate, with its source.
+- A question with no link to a paper (a bill, a login, a tool setting) says `0 pp` once in the question line, not on every option.
+- The picture shows the ranges too: green to the right for a gain, red to the left for a loss, all options on one scale.
 
 ## Step 2b: a picture first, so a 5-year-old could answer
 
@@ -96,8 +116,8 @@ what the session does meanwhile.
 
 ```
 **Decision (5 min, then option 1 runs): which order for the remaining runs?**
-1. Image runs first (Recommended): pro, their rows land sooner; con, the last row is unchanged.
-2. Keep the current order: pro, no change; con, image rows come last.
+1. Image runs first (Recommended). CVPR: +1 to +3 pp (estimate). Pro, their rows land sooner; con, the last row is unchanged.
+2. Keep the current order. CVPR: 0 pp. Pro, no change; con, image rows come last.
 Reply 1 or 2.
 ```
 
@@ -106,5 +126,6 @@ Reply 1 or 2.
 - Buttons while the owner is away (they block until clicked), or a text question without its timer.
 - A decision buried in prose, or a choice defaulted silently.
 - Pros and cons about effort instead of the goal.
+- An option without its pp range, a single exact pp number, or a pp range with no reviewer point or risk behind it.
 - Asking what the repo, a log or a search could answer.
 - A wall of text where a picture would do, or a picture with numbers nobody measured.
