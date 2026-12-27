@@ -15,16 +15,18 @@ the current directory upward), names the box and its queue:
    "lane_jobs_glob": "/workspace/lane*.txt",            # one job per line; a lane file and its status file share a stem
    "log_dir": "/workspace/project/logs",                # newest file here = last sign of life
    "stall_min": 20, "disk_min_gb": 15,
-   "alert_util": 25, "alert_minutes": 15,             # phone alert only when every sample of the last 15 min is under 25%
-   "util_log": "/workspace/gpu_util.log"}             # a sampler on the box appends "<epoch> <util>" every 30 s (started if missing)
+   "alert_util": 25, "alert_minutes": 2,              # phone alert when every sample of the last 2 min is under 25%
+   "util_log": "/workspace/gpu_util.log",             # a sampler on the box appends "<epoch> <util>" every 15 s (started if missing)
+   "idle_watts": 115}                                 # optional: under this power the card counts as 0%, whatever its counter says
+  Keys of the other scripts (SKILL.md): queue, tasks_file, report_minutes, money, after_run.
 
   python3 -I gpu_watch.py [--profile FILE] [--json OUT]      exit 0 = OK, 2 = the session must act
   The session acts on every ACT verdict; it pushes to the owner's phone only when PHONE ALERT is YES.
 """
-import glob, json, os, re, subprocess, sys
+import base64, json, os, re, subprocess, sys
 
 KEYS = {"host", "port", "user", "sample_seconds", "min_util", "lane_status_glob", "lane_jobs_glob", "log_dir", "stall_min", "disk_min_gb",
-        "alert_util", "alert_minutes", "util_log"}
+        "alert_util", "alert_minutes", "util_log", "idle_watts", "queue", "tasks_file", "report_minutes", "money", "after_run"}
 
 
 def find_profile(start):
@@ -47,12 +49,23 @@ def load_profile(path):
     return prof
 
 
+# The utilization counter alone never proves work: a new box showed 100% at 99 W with 1 MiB in use and no process (Dec 27 2026). A sample
+# counts as 0 when under 1,000 MiB are in use, or the power is under idle_watts.
+SAMPLER = """#!/bin/bash
+# one line "<epoch> <utilization that counts>" every 15 s; written by gpu_watch.py
+while true; do
+    IFS=, read -r u p m <<< "$(nvidia-smi --query-gpu=utilization.gpu,power.draw,memory.used --format=csv,noheader,nounits | head -1)"
+    p=${{p%%.*}}; u=${{u// /}}
+    if [ "${{m// /}}" -lt 1000 ] || [ "${{p// /}}" -lt {idle_w} ]; then u=0; fi
+    echo "$(date +%s) $u" >> {util_log}; sleep 15
+done
+"""
 REMOTE = r"""
-tmux has-session -t gpu_util_sampler 2>/dev/null || tmux new-session -d -s gpu_util_sampler \
-  "while true; do echo \$(date +%s) \$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1) >> {util_log}; sleep 30; done"
+tmux has-session -t gpu_util_sampler 2>/dev/null || {{ echo {sampler_b64} | base64 -d > /tmp/gpu_util_sampler.sh; tmux new-session -d -s gpu_util_sampler "bash /tmp/gpu_util_sampler.sh"; }}
 now=$(date +%s); echo "WINDOW $(awk -v t=$((now - {alert_s})) '$1 >= t {{print $2}}' {util_log} 2>/dev/null | tr "\n" " ")"
 n=$(( {secs} / 2 )); u=""
-for i in $(seq 1 $n); do u="$u $(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1)"; sleep 2; done
+for i in $(seq 1 $n); do IFS=, read -r x p m <<< "$(nvidia-smi --query-gpu=utilization.gpu,power.draw,memory.used --format=csv,noheader,nounits | head -1)"; p=${{p%%.*}}; x=${{x// /}}
+  if [ "${{m// /}}" -lt 1000 ] || [ "${{p// /}}" -lt {idle_w} ]; then x=0; fi; u="$u $x"; sleep 2; done
 echo "UTIL$u"
 echo "GPU $(nvidia-smi --query-gpu=memory.used,memory.total,power.draw,power.limit --format=csv,noheader,nounits | head -1)"
 nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits | while IFS=, read pid mem; do
@@ -71,9 +84,11 @@ d="{log_dir}"; [ -d "$d" ] && echo "LOGAGE $(( ( $(date +%s) - $(stat -c %Y "$(l
 def main(a):
     prof = load_profile(a[a.index("--profile") + 1] if "--profile" in a else find_profile(os.getcwd()))
     secs = int(prof.get("sample_seconds", 30)); low = float(prof.get("min_util", 85))
-    alert_util, alert_min = float(prof.get("alert_util", 25)), int(prof.get("alert_minutes", 15))
+    alert_util, alert_min = float(prof.get("alert_util", 25)), int(prof.get("alert_minutes", 2))
     util_log = prof.get("util_log", "/workspace/gpu_util.log")
-    cmd = REMOTE.format(secs=secs, alert_s=alert_min * 60, util_log=util_log, status_glob=prof.get("lane_status_glob", "/nonexistent"),
+    idle_w = int(prof.get("idle_watts", 0))
+    b64 = base64.b64encode(SAMPLER.format(idle_w=idle_w, util_log=util_log).encode()).decode()
+    cmd = REMOTE.format(secs=secs, alert_s=alert_min * 60, util_log=util_log, idle_w=idle_w, sampler_b64=b64, status_glob=prof.get("lane_status_glob", "/nonexistent"),
                         jobs_glob=prof.get("lane_jobs_glob", "/nonexistent"), log_dir=prof.get("log_dir", "/nonexistent"))
     r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", str(prof["port"]), f"{prof['user']}@{prof['host']}", cmd],
                        capture_output=True, text=True, timeout=secs + 60)
@@ -94,7 +109,7 @@ def main(a):
     age = int((re.search(r"^LOGAGE (\d+)", out, re.M) or [0, "0"])[1])
     avg = sum(util) / len(util)
     win = [int(x) for x in (re.search(r"^WINDOW(.*)$", out, re.M) or [0, ""])[1].split()]
-    full = len(win) >= 0.8 * alert_min * 2            # at least 80% of the 30-s samples of the window are on disk
+    full = len(win) >= 0.8 * alert_min * 2            # at least 80% of one sample per 30 s (a sampler of an older version) are on disk
     phone = full and max(win) < alert_util
     free_gb = (mem_total - mem_used) / 1024
     problems, actions = [], []
