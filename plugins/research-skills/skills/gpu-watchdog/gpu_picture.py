@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpu_watch import find_profile, load_profile  # noqa: E402
 
 READ = r"""
-date +%s; echo ==pos; cat {q}/queue_pos; echo ==jobs; cut -d'|' -f1 {q}/jobs.txt; echo ==log; cat {q}/queue.log; echo ==done; grep ^EXIT {q}/jobs_done.txt
+date +%s; echo ==pos; cat {q}/queue_pos; echo ==jobs; cut -d'|' -f1 {q}/jobs.txt; echo ==log; grep -aE '^[0-9]{{2}}:[0-9]{{2}} (started|holding queue:) ' {q}/queue.log; echo ==done; grep ^EXIT {q}/jobs_done.txt
 echo ==live; tmux ls -F '#{{session_name}}'; echo ==steps
 cd {logs} && for f in {names}; do [ -f "$f.log" ] && echo "$f $(tail -c 6000 "$f.log" | tr '\r' '\n' | grep -aoE '{progress}' | tail -1)"; done
 echo ==gpu; nvidia-smi --query-gpu=utilization.gpu,power.draw,memory.used,memory.total,power.limit --format=csv,noheader,nounits; echo ==util; tail -240 {util}
@@ -23,7 +23,7 @@ echo ==gpu; nvidia-smi --query-gpu=utilization.gpu,power.draw,memory.used,memory
 def sections(text):
     out, k = {"now": []}, "now"
     for ln in text.split("\n"):
-        if ln.startswith("=="):
+        if re.fullmatch(r"==(pos|jobs|log|done|live|steps|gpu|util)", ln):   # a job's own "=====" line is not a separator
             k = ln[2:].strip()
             out[k] = []
         elif ln.strip():
