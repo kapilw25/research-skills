@@ -38,6 +38,9 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ place). ← / → one back or forward, P plays selected words;       │
 │                              │ clips: R replays, S switches speed; text: H marks                │
 │ Speed                        │ clips play at 0.5x by default (slow_rate); "Normal speed" for 1x │
+│ Download clip                │ clips: saves the playing file as <item id>.mp4 (downloads        │
+│                              │ capability) to pause and zoom in a player; saved copies are      │
+│                              │ counted per item ("downloads") and exported with the answer      │
 │ Play selection               │ selected words read aloud in a Claude voice, 0.7x to 1.5x        │
 │                              │ (default 1.5x); plays are counted and saved per item             │
 │ Practice round               │ a few items with the owner's answers before the first item of    │
