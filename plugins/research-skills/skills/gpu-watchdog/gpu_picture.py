@@ -31,11 +31,15 @@ def sections(text):
     return out
 
 
-def clock(hhmm, now):
-    """Latest moment at or before now with this UTC clock time: the queue files carry no date, and no job runs for a day."""
-    h, m = map(int, hhmm.split(":"))
-    t = now.astimezone(dt.timezone.utc).replace(hour=h, minute=m, second=0)
-    return t if t <= now + dt.timedelta(minutes=2) else t - dt.timedelta(days=1)
+def clocks(times, now):
+    """UTC moments of a file's "HH:MM" lines. They carry no date but stand in time order, so each is the latest one not after the line below it."""
+    out, limit = [], now.astimezone(dt.timezone.utc)
+    for hhmm in reversed(times):
+        h, m = map(int, hhmm.split(":"))
+        t = limit.replace(hour=h, minute=m, second=0)
+        limit = t if t <= limit + dt.timedelta(minutes=2) else t - dt.timedelta(days=1)
+        out.append(limit)
+    return out[::-1]
 
 
 def simulate(s, C):
@@ -44,13 +48,12 @@ def simulate(s, C):
     light = lambda j: any(fnmatch.fnmatch(j, g) for g in C["light_jobs"])  # noqa: E731
     barrier = C["barriers"]
     begun, ended, steps = {}, {}, {}
-    for ln in s["log"]:
-        m = re.match(r"(\d\d:\d\d) (?:started|holding queue:) (\S+)", ln)
-        if m:
-            begun[m[2]] = clock(m[1], now)
-    for ln in s["done"]:
-        _, code, name, at = ln.split()[:4]
-        ended[name] = (clock(at, now), "done" if code == "0" else "failed")
+    log = [m for m in (re.match(r"(\d\d:\d\d) (?:started|holding queue:) (\S+)", ln) for ln in s["log"]) if m]
+    for m, at in zip(log, clocks([m[1] for m in log], now)):
+        begun[m[2]] = at
+    done = [ln.split()[:4] for ln in s["done"]]
+    for (_, code, name, _), at in zip(done, clocks([x[3] for x in done], now)):
+        ended[name] = (at, "done" if code == "0" else "failed")
     for ln in s["steps"]:
         m = re.match(r"(\S+) (\d+)/(\d+)", ln)
         if m:
@@ -123,6 +126,9 @@ def selftest():
     _, start, fin, state, _ = simulate(s, C)
     r = [state["eval_a"] == "done", state["train_a"] == "running", state["eval_b"] == "queued", fin["eval_b"] <= fin["wait_all"], start["eval_c"] >= fin["train_a"],
          fin["wait_all"] >= fin["train_a"], len(fin) == 5]
+    noon = dt.datetime(2026, 12, 28, 12, 30, tzinfo=dt.timezone.utc)      # a run longer than a day: 11:58 of the first day is not today's 11:58
+    r.append([t.strftime("%d %H:%M") for t in clocks(["11:58", "12:36", "22:18", "00:56", "08:24", "12:31"], noon)] == ["27 11:58", "27 12:36", "27 22:18", "28 00:56", "28 08:24", "28 12:31"])
+    r.append([t.strftime("%d %H:%M") for t in clocks(["23:58", "00:01", "00:00"], noon.replace(hour=0, minute=1))] == ["27 23:58", "28 00:01", "28 00:00"])
     print(f"selftest {sum(r)} of {len(r)} PASS")
     return 0 if all(r) else 1
 
