@@ -114,7 +114,10 @@ def selftest():
     tmp = tempfile.mkdtemp()
     open(os.path.join(tmp, "film.mp4"), "wb").write(b"fake film")
     film = {"src": "film.mp4", "source": "run 7", "label": "one run, 3x speed, pauses removed", "speed": 3, "drop_still": True}
-    good = {"project": "Demo", "date": "2026-12-24", "film": film, "hook": "3 of 4 runs fail",
+    open(os.path.join(tmp, "results.json"), "w").write("{}")
+    nov = {"step": "diagnostic evaluation", "contribution": "Shows which step breaks a run", "closest": "earlier tests give one score per run",
+           "shown": "the run stops at step 2", "on_screen": "3 of 4 runs fail", "source": "results.json"}
+    good = {"novelty": nov, "project": "Demo", "date": "2026-12-24", "film": film, "hook": "3 of 4 runs fail",
             "cta": {"command": "git clone https://github.com/a/b", "why": "Replay the runs"},
             "post": "3 of 4 runs fail at step 2. Why?", "reply": "Code: git clone https://github.com/a/b", "numbers": {"3": "t", "4": "t", "2": "t"},
             "last_24h": {"what": "step 2 rerun", "evidence": "abc1234", "time": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}}
@@ -131,6 +134,13 @@ def selftest():
              ("speed not told", {"film": dict(film, label="one run, pauses removed")}, False),
              ("removed pauses not told", {"film": dict(film, label="one run, 3x speed")}, False),
              ("post over 280", {"post": "a" * 280 + "?"}, False),
+             ("no novelty entry", {"novelty": {}}, False),
+             ("step outside the research direction", {"novelty": dict(nov, step="marketing")}, False),
+             ("contribution over 25 words", {"novelty": dict(nov, contribution="word " * 26)}, False),
+             ("what is new is not on screen", {"novelty": dict(nov, on_screen="a new check")}, False),
+             ("novelty source missing", {"novelty": dict(nov, source="nowhere.json")}, False),
+             ("novelty source outside the repo", {"novelty": dict(nov, source="/etc/hostname")}, False),
+             ("novelty source is the film", {"novelty": dict(nov, source="film.mp4")}, False),
              ("work 3 days old", {"last_24h": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}}, False),
              ("no last-24h line", {"last_24h": {}}, False)]
     bad = 0

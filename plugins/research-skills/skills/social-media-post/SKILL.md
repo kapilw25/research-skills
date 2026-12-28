@@ -33,6 +33,27 @@ the end one line says what to type to try it. The owner looks at it on the phone
 | `posts_log` | the posting project's log of every post (`film`: sha256, start and end; video, post link) |
 | `banned_words`, `no_dollar`, `notes` | words no post may use, no dollar figures, project rules the session keeps |
 
+## Research direction and novelty
+
+Owner, Mon Dec 28 2026: "in next videos , for all projects [ factorJEPA, Swipo, hospital-Bench, RLenv (upcoming)] can you assure the
+research direction and then highlignting out NOVELTY in the video as CONTRIBUTION ?" This is the prompt every project's session follows
+before it picks a film. It names no project, so a new project needs no edit here.
+
+```text
+Before you pick a film, answer these five and write them into facts.json under "novelty":
+
+1. step: which ONE step of the research direction does today's result belong to?
+   diagnostic evaluation -> mathematical characterization -> validated dataset & benchmark -> controlled training interventions
+2. contribution: in one plain sentence of at most 25 words, what does this project show or make that was not known or done before?
+3. closest: which earlier work is nearest, and what is different here?
+4. shown: what does the viewer SEE in the moving picture that proves it (before and after, ours beside the usual way)?
+5. on_screen: the exact words in the hook or the label that tell the viewer what is new.
+
+Then name the source: a file in the project's own repo that holds the evidence. No file, no claim.
+A video that shows only a known problem fails: pick a film that shows what is new.
+Never say "first" or "nobody has" unless the source file holds the search that supports it.
+```
+
 ## The video (make_single_shot.py, no Claude, under a minute on a CPU)
 
 | 🎬 Part | ⏱️ Time | 🧩 What it shows |
@@ -78,6 +99,9 @@ repo). They are other people's work: never in a post of ours, and a copy goes at
  "post": "finding first, at most 280 characters, no link, no @handle, ends with a question?",
  "reply": "the links and the end command (and a lab tag if the project allows one)",
  "numbers": {"6.1": "model name GPT-6.1 Sol"},
+ "novelty": {"step": "diagnostic evaluation", "contribution": "what this project shows that was not known or done before",
+             "closest": "the nearest earlier work, and what differs", "shown": "what the viewer sees that proves it",
+             "on_screen": "picking every move", "source": "path/in/the/project/repo/results.json"},
  "last_24h": {"what": "what changed since yesterday", "evidence": "a commit or file", "time": "2026-12-23T19:40:00-08:00"}}
 ```
 
@@ -89,18 +113,20 @@ older. Every number in the hook, label, why line and post needs an entry in `num
 ## The daily run
 
 1. **About 12:30 PM, ping.** The posting session reads the rotation (`common.project_for`) and sends the day's project session one
-   message: "Today is your X video day: read <this SKILL.md>, pick ONE film of your project's own output, one unbroken shot, from work of
+   message: "Today is your X video day: read <this SKILL.md>, answer the prompt in 'Research direction and novelty', pick ONE film that shows
+   that contribution, of your project's own output, one unbroken shot, from work of
    the LAST 24 HOURS, never posted before, write facts.json into <facts dir>/<date>/, run make_single_shot.py and compare_refs.py on it
    until both pass, and reply with the folder. No chart, no still picture." When the day's project is the posting project itself, it picks
    the film itself.
 2. **Build and check.** `python3 -I make_single_shot.py <facts.json>` then `python3 -I check_video.py <folder> --root <posting
    project>`; a REFUSED list is fixed in the facts or with another film, never by loosening a check. Open `sheet.png` (12 frames) and
    `compare.png` (ours above the 6) and look: words over the action, cut text or a dull stretch is a rebuild. Then a fresh no-context
-   reader (the human-reader agent, given only frames of the video) must pass it before the owner sees it. The first single shot passed
+   reader (the human-reader agent, given only frames of the video) must pass it before the owner sees it, and must say in its own words
+   what is new; an answer that does not match `novelty.contribution` is a rebuild. The first single shot passed
    every script check and still failed 3 of 9 reader rows: its hook said "finishes a count" while the eye saw tools laid on a mat, and
    after the hook left, no words said what the task was.
 3. **Buzz the owner.** PushNotification ("Today's X video (<project>) is ready: tap Post it or Skip"), SendUserFile of the video and the
-   post and reply text, then AskUserQuestion: "Post video <sha8> to X now?" with "Post it", "Skip today" and "Change it". No answer means
+   post and reply text with the step and the contribution on one line, then AskUserQuestion: "Post video <sha8> to X now?" with "Post it", "Skip today" and "Change it". No answer means
    no post that day.
 4. **Post (after "Post it" only).** With `post_route` chrome: Claude in Chrome opens x.com, attaches the video, pastes the main post
    exactly as approved, posts, opens the new post and replies with the reply text. Screenshot both, then add the post to the log
@@ -112,11 +138,11 @@ older. Every number in the hook, label, why line and post needs an entry in `num
 | ⚙️ Script | 🛑 Refuses |
 |---|---|
 | [shot builder](make_single_shot.py) | facts that break a text rule, a still picture as source, a jump inside the shot, a crop enlarged over 2 times, words that do not fit |
-| [daily check](check_video.py) | any cut, moving by itself less than the lowest single-shot reference, nothing moving in the first second, a still stretch over 2.5 s, wrong length, size or format, sound, any text rule, a stretch of film posted before; selftest 19/19 |
+| [daily check](check_video.py) | any cut, moving by itself less than the lowest single-shot reference, nothing moving in the first second, a still stretch over 2.5 s, wrong length, size or format, sound, any text rule, a stretch of film posted before; selftest 26/26 |
 | [comparison](compare_refs.py) | (used by both) a zoom over a chart 0%, a moving thing 79%, two joined shots and a frozen picture: selftest 4/4; our 3 zoom videos refused |
 | [post gate](x_post_gate.py) | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes, or a poster session holds approved.json for that exact file (3 hours); reading a page stays allowed; active only with `post_route` chrome; selftest 13/13 |
 | [approval record](approve_record.py) | writing approved.json when the chat holds no owner "Post it" tap for the video that last passed the checks |
-| [text rules](common.py) | a link or @handle in the main post, no closing question, over 280 characters, a reply without links or without the end command, a command not starting with git clone or pip install, a number without a source, a banned word, a still picture instead of a film, a speed or removed pauses the label does not tell |
+| [text rules](common.py) | no `novelty` entry, a step that is not one of the four, a contribution over 25 words, `on_screen` words that are not in the hook or label, a source file that is not in the project's repo or was made for the video; a link or @handle in the main post, no closing question, over 280 characters, a reply without links or without the end command, a command not starting with git clone or pip install, a number without a source, a banned word, a still picture instead of a film, a speed or removed pauses the label does not tell |
 
 The posting project wires `x_post_gate.py` as a PreToolUse hook with matcher `mcp__claude-in-chrome__.*` (the plugin's own hooks.json
 does it once the plugin is installed).

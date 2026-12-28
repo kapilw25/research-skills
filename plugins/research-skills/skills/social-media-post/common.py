@@ -14,8 +14,10 @@ KEYS = {"rotation", "start_date", "post_time", "post_route", "posts_log", "banne
 ROT_KEYS = {"project", "session", "repo_dir", "facts_dir", "links"}
 DEFAULTS = {"rotation": [], "start_date": "", "post_time": "13:00", "post_route": "manual", "posts_log": "social-media/x_daily/posts_log.json",
             "banned_words": [], "no_dollar": False, "notes": "", "refs_dir": ""}
-FACT_KEYS = {"project", "date", "film", "hook", "cta", "post", "reply", "numbers", "last_24h"}
+FACT_KEYS = {"project", "date", "film", "hook", "cta", "post", "reply", "numbers", "last_24h", "novelty"}
 FILM_KEYS = {"src", "source", "crop", "drop_still", "speed", "start", "end", "label"}
+NOVELTY_KEYS = ("step", "contribution", "closest", "shown", "on_screen", "source")
+STEPS = ("diagnostic evaluation", "mathematical characterization", "validated dataset & benchmark", "controlled training interventions")
 LENGTH = (15.0, 59.5)   # the 6 reference videos: the single shots run 19 to 110 s; the owner's own upper limit is 59 s
 
 URL = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|org|io|ai|dev|net|edu|co|me|app|xyz|github\.io)\b", re.I)
@@ -71,10 +73,37 @@ def load_facts(path):
     return f
 
 
+def novelty_findings(f):
+    """The video names its research step and shows the project's contribution (owner Mon Dec 28 2026; the prompt is in SKILL.md)."""
+    nov = f["novelty"]
+    if not isinstance(nov, dict) or set(nov) != set(NOVELTY_KEYS) or not all(isinstance(v, str) and v.strip() for v in nov.values()):
+        return [f"novelty: needs exactly {list(NOVELTY_KEYS)}, each filled in (SKILL.md, 'Research direction and novelty')"]
+    out = []
+    if nov["step"] not in STEPS:
+        out.append(f"novelty.step: {nov['step']!r} is not one of {list(STEPS)}")
+    n = len(nov["contribution"].split())
+    if n > 25:
+        out.append(f"novelty.contribution: {n} words; one plain sentence of at most 25")
+    flat = lambda t: " ".join(t.split()).lower()
+    if not any(flat(nov["on_screen"]) in flat(t) for t in (f["hook"], f["film"]["label"])):
+        out.append(f"novelty.on_screen: {nov['on_screen']!r} is not in the hook or the label, so the viewer never reads what is new")
+    here = os.path.realpath(f["_dir"])
+    root = here
+    while not os.path.exists(os.path.join(root, ".git")) and os.path.dirname(root) != root:
+        root = os.path.dirname(root)
+    root = root if os.path.exists(os.path.join(root, ".git")) else here
+    src = os.path.realpath(os.path.join(root, nov["source"]))
+    if not src.startswith(root + os.sep) or not os.path.isfile(src):
+        out.append(f"novelty.source: {nov['source']!r} is not a file in the project's repo ({root}); no file, no claim")
+    elif os.path.basename(src) in {"facts.json", "video.json", "post_and_reply.txt"} or src == os.path.realpath(f["_film"] or here):
+        out.append(f"novelty.source: {nov['source']!r} was made for this video; name the result file behind the claim")
+    return out
+
+
 def text_findings(f, prof):
     """Every rule the words of a day must meet (owner Mon Dec 21 2026, and the earlier post rules this skill carries)."""
     out = []
-    need = ["project", "date", "film", "hook", "cta", "post", "reply", "numbers"]
+    need = ["project", "date", "film", "hook", "cta", "post", "reply", "numbers", "novelty"]
     out += [f"facts: missing {k}" for k in need if k not in f]
     if out:
         return out
@@ -97,6 +126,7 @@ def text_findings(f, prof):
         out.append(f"film.label: the film runs {film['speed']} times faster and the label does not say so")
     if film.get("drop_still") and "pause" not in film["label"].lower():
         out.append("film.label: still frames were taken out and the label does not say the pauses are removed")
+    out += novelty_findings(f)
     if len(f["hook"]) > 70:
         out.append(f"hook: {len(f['hook'])} characters; at most 70 so it reads in the first 3 seconds")
     post, reply = f["post"], f["reply"]
