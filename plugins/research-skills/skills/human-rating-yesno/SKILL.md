@@ -1,6 +1,6 @@
 ---
 name: human-rating-yesno
-description: Build a fast human-rating page where raters answer only yes or no (1 to 3 questions per item) about short video clips or text items (a request and a model reply), publish it as a private Artifact, and analyze the answers (yes-rates with 95% intervals, Fleiss and Cohen kappa, percent agreement, per-group rates, read-aloud use). Clips play at 0.5x by default, one button per rater (each in its own colour) lets several people rate on one shared laptop, every question stays on screen, each answer is saved at once, rounds are tabs (a finished round stays visible, read-only) split into levels, coloured First/Back/Next/Last/Next-unanswered buttons move through items, the owner sees a progress bar per rater and round, and exports all answers as JSON. Only helps the rater picks, never a scorer - selected words read aloud in a Claude voice, a practice round with the owner's answers, the rater's own yellow marks; word colours by any rule are refused because they anchor raters. Use when a paper needs a human check of automatic labels, detections, pairs, video events or model answers, and when the owner says human rating, raters, annotators, label check, inter-rater agreement, kappa, practice round, read aloud, highlight words, a new rating round, previous rounds, rater progress or colourful buttons.
+description: Build a fast human-rating page where raters answer only yes or no (1 to 3 questions per item) about short video clips or text items (a request and a model reply), publish it as a private Artifact, and analyze the answers (yes-rates with 95% intervals, Fleiss and Cohen kappa, percent agreement, per-group rates, read-aloud use). Clips play at 0.5x by default, one button per rater (each in its own colour) lets several people rate on one shared laptop, every question stays on screen, each answer is saved at once, rounds are tabs (a finished round stays visible, read-only) split into levels, a list opens any item (answered ones ticked), the owner sees a progress bar per rater and round, and exports all answers as JSON. Only helps the rater picks, never a scorer - selected words read aloud in a Claude voice, a practice round with the owner's answers, the rater's own yellow marks; word colours by any rule are refused because they anchor raters. Use when a paper needs a human check of automatic labels, detections, pairs, video events or model answers, and when the owner says human rating, raters, annotators, label check, inter-rater agreement, kappa, practice round, read aloud, highlight words, a new rating round, previous rounds, rater progress or colourful buttons.
 argument-hint: <clips dir | items.json> [kit.json]
 ---
 
@@ -25,9 +25,9 @@ time goes into watching the clip or reading the reply, not into the form.
 │                              │ opens                                                            │
 │ Levels                       │ each round splits into equal levels (kit "levels"); the page     │
 │                              │ pauses at a level's end: review, continue, or next rater         │
-│ Toolbar                      │ First, Back, Next, Last, Next unanswered, Switch rater, each in  │
-│                              │ its own colour with white text, greyed when it cannot move; one  │
-│                              │ short position line, "clip n of N"; one progress bar on top      │
+│ Toolbar                      │ position line "clip n of N", a list that opens any item (✓ =     │
+│                              │ answered, with its level), Switch rater, Practice again; ← and → │
+│                              │ keys step one item; one progress bar on top                      │
 │ Rater colours                │ each rater button has its own colour (blue, purple, orange ...), │
 │                              │ the same in the header and in the owner's bars                   │
 │ Turn timer                   │ optional (kit "turn_minutes"): "Your turn: n of N min", then a   │

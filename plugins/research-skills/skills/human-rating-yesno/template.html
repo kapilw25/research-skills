@@ -36,7 +36,7 @@ p{margin:0 0 10px}
 .btn.c{color:#fff;border-color:transparent}
 .btn.c:hover:not([disabled]){filter:brightness(1.15)}
 .btn.c[disabled]{opacity:.35;filter:none}
-#first{background:#6d28d9}#back{background:#2563eb}#fwd{background:#0f766e}#last{background:#be185d}#nextOpen{background:#c2410c}#switch{background:#374151}
+#switch{background:#374151}
 .rules{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:2px 0 10px}
 .rules h4{margin:0 0 2px;font-size:14px;font-weight:800}
 .rules .y h4,.qtab th.y{color:var(--ok)}
@@ -102,7 +102,7 @@ mark{background:#fde68a;color:#111;border-radius:2px}
 .yns .yn.n[aria-pressed=true]{background:#c2410c;color:#fff;border-color:#c2410c}
 .yn[disabled]{cursor:default;opacity:.8}
 kbd{font:600 12px/1 Overpass,monospace;border:1px solid currentColor;border-radius:4px;padding:3px 5px;opacity:.7}
-.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;border-top:2px solid var(--ink);padding-top:12px;margin-top:16px}
+#jump{font-size:15px;min-height:38px;font-weight:700}
 .msg{font-size:15px;min-height:22px;margin-top:8px}
 .msg.err{color:var(--warn);font-weight:700}
 .msg.ok{color:var(--ok)}
@@ -168,7 +168,7 @@ body.rating main{max-width:none;padding-block:10px 24px}
     <li>⌨ <kbd>Y</kbd> / <kbd>N</kbd> answer the current question; the page moves on by itself.</li>
     <li class="vonly">🔁 <kbd>R</kbd> replays the clip; <kbd>S</kbd> switches slow and normal speed.</li>
     <li class="vonly dlonly" hidden>⬇ Download clip saves a sharper, full-size copy to pause and zoom in your own player; keep it to yourself and answer here.</li>
-    <li>↔ <kbd>←</kbd> / <kbd>→</kbd> go one back or forward.</li>
+    <li>↔ <kbd>←</kbd> / <kbd>→</kbd> go one back or forward. The list at the top opens any one; ✓ means answered.</li>
     <li id="hlev" hidden></li>
     <li>🤐 Do not discuss what you see with the other raters until everyone is done.</li>
   </ul>
@@ -183,7 +183,7 @@ body.rating main{max-width:none;padding-block:10px 24px}
   <div class="bar">
     <span class="pos" id="pos"></span>
     <span class="pchips" id="pchips" hidden></span><button class="btn c" id="pprev" hidden>← Previous practice</button><button class="btn c" id="pnext" hidden>Next practice →</button><button class="btn c" id="pskip" hidden>Skip to the real clips</button>
-    <button class="btn c" id="first">« First</button><button class="btn c" id="back">← Back</button><button class="btn c" id="fwd">Next →</button><button class="btn c" id="last">Last »</button><button class="btn c" id="nextOpen">Next unanswered</button><button class="btn c" id="switch">Switch rater</button>
+    <select id="jump" aria-label="Go to item"></select><button class="btn c" id="switch">Switch rater</button>
     <button class="btn c" id="play" hidden>▶ Play selection (P)</button>
     <select id="trate" hidden aria-label="Reading speed"><option value="0.7">0.7×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5" selected>1.5×</option></select>
     <button class="btn c" id="prac" hidden>Practice again</button>
@@ -206,7 +206,6 @@ body.rating main{max-width:none;padding-block:10px 24px}
     <div>
       <p class="qset" id="qset" hidden></p>
       <div id="qs"></div>
-      <div class="nav"><select id="jump" aria-label="Go to item"></select></div>
       <div class="msg" id="msg"></div>
     </div>
   </div>
@@ -395,7 +394,6 @@ function nextPractice(){ if (pi+1 < pq.length){ pi++; render(); } else goto(cur)
 function back(){ if (mode === 'practice'){ if (pi > 0){ pi--; render(); } return; } if (cur > 0) goto(cur-1); }
 function fwd(){ if (mode === 'practice') return; if (cur < view.length-1) goto(cur+1); }
 function firstOpen(from){ const n = view.length; for (let k = 0; k < n; k++){ const i = (from+k) % n; if (!complete(view[i], all[rater][view[i].id])) return i; } return -1; }
-function nextOpen(){ if (mode === 'practice') return; const i = firstOpen((cur+1) % view.length); if (i < 0) msg('Every '+NOUN+' of this round is answered.', 'ok'); else goto(i); }
 
 function openQ(){ return qsOf(item()).find(q => !st[q.key]); }
 // bullet rules (kit "yes" / "no" lists, at most 15 words a line): two or more lines mean "any one of these"
@@ -474,11 +472,9 @@ function turnLine(){
 }
 function navState(){
   const pr = mode === 'practice';
-  $('first').disabled = pr || cur === 0; $('back').disabled = pr ? pi === 0 : cur === 0;
-  $('fwd').disabled = pr || cur >= view.length-1; $('last').disabled = pr || cur >= view.length-1;
-  $('nextOpen').disabled = pr || locked();
-  // in practice the round's buttons step aside for the practice ones: a numbered chip per practice item (green when done)
-  ['first', 'back', 'fwd', 'last', 'nextOpen'].forEach(id => $(id).hidden = pr);
+  // Owner, Tue Dec 29 2026: no First, Back, Next, Last or Next unanswered buttons; the list opens any item. In practice it steps
+  // aside for a numbered chip per practice item (green when done)
+  $('jump').hidden = pr;
   $('pchips').hidden = $('pprev').hidden = $('pnext').hidden = !pr; $('pskip').hidden = !pr || pi+1 >= pq.length;
   if (pr){
     $('pprev').disabled = pi === 0;
@@ -642,7 +638,6 @@ $('trate').onchange = () => { if (tts && speaking && tts.setRate) quiet(tts.setR
 $('hl').onclick = highlight; $('clr').onclick = clearMarks;
 $('prac').onclick = () => { if (rater && mode === 'real' && !locked() && pset(kindOf(view[cur]), tab).length) startPractice(kindOf(view[cur])); };
 $('pprev').onclick = back; $('pnext').onclick = nextPractice; $('pskip').onclick = () => goto(cur);
-$('first').onclick = () => goto(0); $('back').onclick = back; $('fwd').onclick = fwd; $('last').onclick = () => goto(view.length-1); $('nextOpen').onclick = nextOpen;
 $('jump').onchange = e => { e.target.blur(); goto(parseInt(e.target.value, 10)); };
 $('slow').onclick = () => { const v = $('vid'); v.playbackRate = v.playbackRate === 1 ? SLOW : 1; setSpeedLabel(); };
 $('replay').onclick = () => { const v = $('vid'); v.currentTime = 0; v.play().catch(() => {}); };
