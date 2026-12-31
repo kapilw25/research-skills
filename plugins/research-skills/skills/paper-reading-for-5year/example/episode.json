@@ -1,0 +1,14 @@
+{
+ "status": "open",
+ "side": "ours",
+ "project": "Example",
+ "pdf": "paper.pdf",
+ "post_after": "",
+ "tab": "Funny paper reading",
+ "title": "The dog that learned to sit",
+ "intro": "Research paper funny readings for 5 year olds. A dog reads a note. Does it listen?",
+ "search": "Research paper funny readings for 5 year olds. Every page of one paper, with yellow marks and red boxes, beside cartoons. Start reading opens one zoomed box and its cartoon at a time, for recording a video.",
+ "real": "The numbers come from the paper. The animals and the jokes are made up. The dog is an AI model.",
+ "artifact": "",
+ "pages": [{"name": "The big idea", "yellow": [], "red": {"A": [100, 90, 600, 160]}}]
+}

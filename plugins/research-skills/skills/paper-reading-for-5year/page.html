@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{tab}}</title>
+<meta name="claude:search" content="{{search}}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{--sky:#6fcbea;--ink:#1d2340;--sun:#ffd43b;--red:#e02b36;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;color-scheme:light;background:var(--sky);color:var(--ink);font:700 17px/1.45 Nunito,"Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3,button,nav a,b.k{font-family:"Baloo 2","Trebuchet MS",sans-serif}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.02;margin:0 0 12px;font-weight:800;text-wrap:balance}
+h2{font-size:30px;margin:0 0 14px;line-height:1.1}
+h3{font-size:23px;line-height:1.12;margin:0 0 4px;font-weight:800}
+p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+header .wrap{padding-top:36px;padding-bottom:26px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center}
+header p{font-size:18px;max-width:34em;margin-bottom:18px}
+button{font-size:19px;font-weight:800;color:var(--ink);background:var(--sun);border:3px solid var(--ink);border-radius:14px;min-height:46px;padding:4px 20px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button.w{background:#fff}
+:focus-visible{outline:4px solid var(--red);outline-offset:3px}
+nav{position:sticky;top:0;z-index:5;background:var(--ink)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;align-items:center}
+nav a{flex:none;color:#fff;text-decoration:none;font-size:18px;min-width:44px;height:48px;display:grid;place-items:center;padding:0 10px}
+nav a:hover{background:var(--sun);color:var(--ink)}
+section{padding:40px 0;border-bottom:4px dashed #ffffffb0}
+section:nth-of-type(even){background:#8fd9b6}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:30px;align-items:start}
+.pg{position:relative;background:#fff;overflow:hidden}
+.two>.pg{overflow:visible;position:sticky;top:60px;border:3px solid var(--ink);box-shadow:8px 8px 0 #1d234040}
+.pg img{display:block;width:100%;height:auto}
+.pg i{position:absolute;background:#ffe600;opacity:.62;mix-blend-mode:multiply;border-radius:3px}
+.pg button{position:absolute;padding:0;min-height:0;background:none;border:4px solid var(--red);border-radius:8px;box-shadow:none;transform:none}
+.pg button:hover{background:#e02b361a}
+.pg button span{position:absolute;bottom:100%;right:-4px;background:var(--red);color:#fff;font-size:19px;line-height:28px;width:30px;border-radius:8px 8px 0 0}
+.toons{display:grid;gap:22px}
+.toon{background:var(--paper);border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.toon svg,dialog svg{display:block;width:100%;height:auto}
+.cap{padding:12px 18px 16px;border-top:3px solid var(--ink);display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 12px}
+b.k{grid-row:span 2;background:var(--red);color:#fff;border-radius:10px;width:38px;height:38px;display:grid;place-items:center;font-size:22px}
+.toon button{grid-column:2;justify-self:start;margin-top:12px;font-size:16px;min-height:44px;padding:0 14px}
+dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--sky);color:var(--ink)}
+dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#stage{overflow:auto;display:grid;gap:22px;padding:22px max(16px,2.5vw);align-content:center;justify-items:center;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content}
+#stage.flat .toon{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}#stage.flat .cap{border-top:0;border-left:3px solid var(--ink);align-content:center}#stage h3{font-size:28px}#stage p{font-size:20px}
+#stage.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+#stage>*{width:100%}
+.crop{position:relative;overflow:hidden;box-shadow:0 0 0 5px var(--red);border-radius:10px;background:#fff}
+.crop .pg{position:absolute}
+#bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px max(16px,2.5vw);background:var(--ink);color:#fff}
+#bar div{display:flex;gap:10px}
+footer{padding:34px 0 46px}
+.wag{transform-box:fill-box;transform-origin:0% 100%;animation:w .5s ease-in-out infinite alternate}
+.nod{transform-box:fill-box;transform-origin:50% 100%;animation:n 1.4s ease-in-out infinite alternate}
+@keyframes w{from{transform:rotate(-12deg)}to{transform:rotate(16deg)}}
+@keyframes n{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+@media(prefers-reduced-motion:reduce){.wag,.nod{animation:none}}
+@media(max-width:860px){.two>.pg{position:relative;top:0}header .wrap,.two,#stage.side,#stage.flat .toon{grid-template-columns:minmax(0,1fr)}#stage.flat .cap{border-left:0;border-top:3px solid var(--ink)}#stage{align-content:start}#count{display:none}button{font-size:17px;padding:4px 14px}}
+</style></head><body>
+<header><div class="wrap"><div><h1>{{title}}</h1>
+<p>{{intro}}</p>
+<button id="start">Start reading</button></div><div id="cast"></div></div></header>
+<nav aria-label="Paper pages"><div class="wrap" id="nav"></div></nav>
+<main id="main"></main>
+<footer><div class="wrap"><h2>What is real here</h2><p>{{real}}</p>{{credit}}</div></footer>
+<dialog id="dlg" aria-label="Reading, one box at a time"><div id="stage"></div><div id="bar"><span id="count"></span><div><button class="w" id="prev">Back</button><button id="next" autofocus>Next</button><button class="w" id="shut">Close</button></div></div></dialog>
+<script>
+{
+const EP=/*EPISODE*/{},DATA=/*PAGES*/[];
+/*CAST*/
+/*SCENES*/
+const $=i=>document.getElementById(i);
+const page=(n,btn)=>`<div class="pg"><img src="pages/p-${String(n).padStart(2,'0')}.png" alt="Page ${n} of the paper">${DATA[n-1].marks.map(r=>`<i style="left:${r[0]-.15}%;top:${r[1]}%;width:${r[2]+.3}%;height:${r[3]}%"></i>`).join('')}${btn?Object.entries(DATA[n-1].boxes).map(([k,r])=>`<button data-go="${n}${k}" aria-label="Open box ${k}: ${T[n+k][0]}" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%"><span>${k}</span></button>`).join(''):''}</div>`;
+const order=DATA.flatMap((d,i)=>Object.keys(d.boxes).map(k=>i+1+k));
+$('cast').innerHTML=HERO;
+$('nav').innerHTML=EP.names.map((_,i)=>`<a href="#page-${i+1}" aria-label="Page ${i+1}">${i+1}</a>`).join('');
+$('main').innerHTML=DATA.map((d,i)=>`<section id="page-${i+1}"><div class="wrap"><h2>Page ${i+1}: ${EP.names[i]}</h2><div class="two">${page(i+1,1)}<div class="toons">${Object.keys(d.boxes).map(k=>{const [h,s,v]=T[i+1+k];return `<article class="toon">${v}<div class="cap"><b class="k">${k}</b><h3>${h}</h3><p>${s}</p><button data-go="${i+1}${k}">See it big</button></div></article>`}).join('')}</div></div></div></section>`).join('');
+let at=0;const dlg=$('dlg');
+const show=id=>{at=order.indexOf(id);const n=parseInt(id),k=id.slice(String(n).length),r=DATA[n-1].boxes[k],[h,s,v]=T[id];
+ const ar=(r[2]*DATA[n-1].ratio)/r[3],wide=ar>1.7;
+ $('stage').className=wide?'flat':'side';
+ const vh=innerHeight-90,cw=wide?Math.min(1180,vh*.42*ar):Math.min(720,vh*.92*ar),tw=wide?Math.min(1180,vh*.47*1.7*1.6):760;
+ $('stage').innerHTML=`<div class="crop" style="max-width:${cw}px;aspect-ratio:${ar}">${page(n,0)}</div><article class="toon" style="max-width:${Math.max(tw,340)}px">${v}<div class="cap"><b class="k">${k}</b><h3>${h}</h3><p>${s}</p></div></article>`;
+ const p=$('stage').querySelector('.pg');p.style.cssText=`width:${1e4/r[2]}%;left:${-100*r[0]/r[2]}%;top:${-100*r[1]/r[3]}%`;
+ $('count').textContent=`Page ${n}, box ${k}. Scene ${at+1} of ${order.length}`;
+ $('prev').disabled=at==0;$('next').disabled=at==order.length-1;$('stage').scrollTop=0;
+ if(!dlg.open)dlg.showModal()};
+const step=d=>{const i=at+d;if(order[i])show(order[i])};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+$('start').onclick=()=>show(order[0]);$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('shut').onclick=()=>dlg.close();
+document.addEventListener('keydown',e=>{if(!dlg.open)return;if(e.key=='ArrowRight')step(1);if(e.key=='ArrowLeft')step(-1)});
+addEventListener('resize',()=>{if(dlg.open)show(order[at])});
+if(/^#shot-/.test(location.hash))show(location.hash.slice(6));
+// #lint lists drawing words that leave their picture (read by reading.py check)
+if(location.hash=='#lint')document.fonts.ready.then(()=>{const bad=[];document.querySelectorAll('.toon,#cast').forEach(a=>{const s=a.querySelector('svg'),o=s.getBoundingClientRect(),n=a.querySelector('h3')?.textContent||'top picture';s.querySelectorAll('text').forEach(e=>{const b=e.getBoundingClientRect();if(b.width&&(b.left<o.left-1||b.right>o.right+1||b.top<o.top-3||b.bottom>o.bottom+3))bad.push(n+': '+e.textContent)})});const p=document.createElement('pre');p.id='lint';p.textContent=bad.join('\n');document.body.append(p)});
+}
+</script></body></html>
