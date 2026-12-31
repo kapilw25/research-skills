@@ -104,6 +104,25 @@ def expand(path, seen=None):
         return expand(f, seen)
     return re.sub(r"(?<!%)\\input\{([^}]*)\}", sub, text)
 
+def split_rows(x):
+    r"""Rows of a tabular body: "\\\\" ends a row only outside braces, so a two-line \shortstack header stays one cell (Dec 31 2026)."""
+    out, depth, start, i = [], 0, 0, 0
+    while i < len(x):
+        if x[i] == "\\":
+            if x[i + 1:i + 2] == "\\" and depth == 0:
+                out.append(x[start:i]); start = i + 2
+            i += 2; continue
+        depth += {"{": 1, "}": -1}.get(x[i], 0); i += 1
+    return out + [x[start:]]
+
+def split_cells(raw):
+    r"""Cells of one row; a \multicolumn{n} after the first cell counts as n cells, so later columns keep their number (Dec 31 2026)."""
+    out = []
+    for c in (x.strip() for x in re.split(r"(?<!\\)&", raw)):
+        m = re.match(r"\\multicolumn\{(\d+)\}", c)
+        out += [c] + [""] * (int(m.group(1)) - 1 if m and out else 0)
+    return out
+
 def tables(text):
     """(label, caption, raw tabular body split into header rows and data rows, off-switch) for every table environment."""
     out = []
@@ -123,10 +142,10 @@ def tables(text):
         head, data = (parts[0], parts[1]) if len(parts) == 2 else ("", body)
         def rows(x):
             rr = []
-            for raw in re.split(r"\\\\", x):
+            for raw in split_rows(x):
                 raw = re.sub(r"\\(?:toprule|midrule|bottomrule|hline|addlinespace(?:\[[^]]*\])?|cmidrule(?:\([^)]*\))?\{[^}]*\})", "", raw)
                 raw = re.sub(r"(?<!\\)%.*", "", raw).strip()
-                if raw: rr.append([c.strip() for c in re.split(r"(?<!\\)&", raw)])
+                if raw: rr.append(split_cells(raw))
             return rr
         off = re.search(r"%\s*table-format:\s*off", env) and re.search(r"%\s*why:", env)
         nodir = re.search(r"%\s*direction:\s*none", env) and re.search(r"%\s*why:", env)
@@ -232,9 +251,13 @@ x & \textbf{0.5}{\tiny$\pm$.03} \\ y & 0.2{\tiny$\pm$.03} \\ \bottomrule\end{tab
 Table~\ref{tab:r1} and Table~\ref{tab:r2}.
 \begin{table}\begin{tabular}{lc}\toprule Model & A \\ \midrule
 y & \textbf{0.4} \\ x & 0.1 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:r2}\end{table}"""
+    stack = r"""Table~\ref{tab:s}. \begin{table}\begin{tabular}{lc}\toprule Model & \shortstack{Gap,\\ trained $\uparrow$} \\ \midrule
+x & \textbf{0.5} \\ y & 0.2 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:s}\end{table}"""
+    span = r"""Table~\ref{tab:sp}. \begin{table}\begin{tabular}{lccc}\toprule Model & A $\uparrow$ & B $\uparrow$ & C $\uparrow$ \\ \midrule
+x & \multicolumn{2}{c}{no parent} & \textbf{0.5} \\ y & 0.2 & \textbf{0.4} & 0.1 \\ z & \textbf{0.3} & 0.1 & 0.2 \\ w & 0.1 & 0.2 & 0.3 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\label{tab:sp}\end{table}"""
     colour = ("\\newcommand{\\tb}{\\let\\ob\\textbf\\renewcommand{\\textbf}[1]{\\ob{\\color{green}##1}}}\n"
               + num_ok.replace("Bold: largest per row.", "Bold: largest per row. \\textcolor{red}{x}"))
-    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word), ("rules.tex", rules), ("colour.tex", colour)):
+    for name, body in (("ok.tex", num_ok + "\n" + grp), ("bad.tex", num_bad + "\n" + word), ("rules.tex", rules), ("colour.tex", colour), ("stack.tex", stack), ("span.tex", span)):
         open(os.path.join(d, name), "w").write(body)
     cases += [("PASS numeric table with arrows and a bold number in every row, and a yes/no table with a group row, both cited first",
                not scan(os.path.join(d, "ok.tex"))[0]),
@@ -242,6 +265,8 @@ y & \textbf{0.4} \\ x & 0.1 \\ \bottomrule\end{tabular}\caption{Bold: largest.}\
                len(scan(os.path.join(d, "bad.tex"))[0]) == 3),
               ("FAIL cited after its float, a number in \\tiny, a header without an arrow, shared rows in another order",
                len(scan(os.path.join(d, "rules.tex"))[0]) == 4),
+              ("PASS a two-line \\shortstack header with one arrow", not scan(os.path.join(d, "stack.tex"))[0]),
+              ("PASS a \\multicolumn{2} cell inside a row does not shift the columns after it", not scan(os.path.join(d, "span.tex"))[0]),
               ("FAIL coloured bold: \\textcolor inside a table and a \\textbf redefinition",
                len(scan(os.path.join(d, "colour.tex"))[0]) == 2)]
     ok = 0

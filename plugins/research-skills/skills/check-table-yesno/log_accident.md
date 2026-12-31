@@ -30,3 +30,11 @@ bold by column, Tables 4 and 5 yes/no); a second conference draft has 14 problem
 
 Fixes then made in that upload: S9 (M2) yes/no with bold Yes, S10 and S11 bold best per column with arrows; Table 1
 stayed numeric, because bold plus arrows pushed the 4-page paper to 5 pages minutes before the deadline (fix before camera-ready).
+
+## Thu Dec 31 2026: two false alarms and many tables with no bold value
+
+| ❓ Why | 🔎 Found | 🩹 Fix |
+|---|---|---|
+| 1 Why did good tables fail? | A two-line header and a cell spanning two columns were read as extra rows or missing columns | `check_table.py` reads both correctly (selftest 9 of 9) |
+| 2 Why did bad tables pass? | The appendix was never checked with `--all`: 136 of 164 problems sat there | Check paper and appendix as one text |
+| 3 Why did bold go missing again? | A cron rewrote the generated tables | Set bold, arrows and row order in one script that runs after every generator |
