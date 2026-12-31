@@ -6,7 +6,7 @@ Facts: <project repo>/<facts_dir>/<YYYY-MM-DD>/facts.json, written by the projec
 import json
 import os
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 PST = ZoneInfo("America/Los_Angeles")
@@ -14,7 +14,7 @@ KEYS = {"rotation", "start_date", "post_time", "post_route", "posts_log", "banne
 ROT_KEYS = {"project", "session", "repo_dir", "facts_dir", "links"}
 DEFAULTS = {"rotation": [], "start_date": "", "post_time": "13:00", "post_route": "manual", "posts_log": "social-media/x_daily/posts_log.json",
             "banned_words": [], "no_dollar": False, "notes": "", "refs_dir": ""}
-FACT_KEYS = {"project", "date", "film", "hook", "cta", "post", "reply", "numbers", "last_24h", "novelty"}
+FACT_KEYS = {"project", "date", "film", "hook", "cta", "post", "reply", "numbers", "update", "last_24h", "novelty"}   # last_24h: the name of "update" until Dec 31 2026, still read
 FILM_KEYS = {"src", "source", "crop", "drop_still", "speed", "start", "end", "label"}
 NOVELTY_KEYS = ("step", "contribution", "closest", "shown", "on_screen", "source")
 STEPS = ("diagnostic evaluation", "mathematical characterization", "validated dataset & benchmark", "controlled training interventions")
@@ -107,15 +107,15 @@ def text_findings(f, prof):
     out += [f"facts: missing {k}" for k in need if k not in f]
     if out:
         return out
-    w = f.get("last_24h") or {}
+    w = f.get("update") or f.get("last_24h") or {}
     if not w.get("what") or not w.get("evidence") or not w.get("time"):
-        out.append("facts: last_24h needs what changed since yesterday, its evidence (commit or file) and its time (owner Mon Dec 21 2026: 'on the work done in last 24 hours')")
+        out.append("facts: update needs what is new since the project's last posted video, its evidence (commit or file) and its time")
     else:
         t = datetime.fromisoformat(w["time"].replace("Z", "+00:00"))
         t = t if t.tzinfo else t.replace(tzinfo=PST)
-        age = datetime.now(timezone.utc) - t
-        if not timedelta(0) <= age <= timedelta(hours=24):
-            out.append(f"facts: last_24h work is {age.total_seconds() / 3600:.0f} h old; the video must show work from the last 24 hours")
+        # no age limit (owner Thu Dec 31 2026: "remove the 24-hour limit"); a time in the future is still a mistake
+        if t > datetime.now(timezone.utc):
+            out.append(f"facts: update.time {w['time']} is in the future")
     film = f["film"]
     if not isinstance(film, dict) or not {"src", "source", "label"} <= set(film) or set(film) - FILM_KEYS:
         return out + [f"facts: film must be ONE film with src, source and label (and may have {sorted(FILM_KEYS - {'src', 'source', 'label'})}); "

@@ -102,20 +102,22 @@ repo). They are other people's work: never in a post of ours, and a copy goes at
  "novelty": {"step": "diagnostic evaluation", "contribution": "what this project shows that was not known or done before",
              "closest": "the nearest earlier work, and what differs", "shown": "what the viewer sees that proves it",
              "on_screen": "picking every move", "source": "path/in/the/project/repo/results.json"},
- "last_24h": {"what": "what changed since yesterday", "evidence": "a commit or file", "time": "2026-12-23T19:40:00-08:00"}}
+ "update": {"what": "what is new since the project's last posted video", "evidence": "a commit or file", "time": "2026-12-23T19:40:00-08:00"}}
 ```
 
 `crop` is x, y, width, height in the film's own pixels (16:9, at least 640 wide). `start` and `end` count seconds after the still frames
-are out and the speed is applied; the builder refuses a stretch with a jump in it and says where the jump is. The video shows work done in
-the last 24 hours (owner Mon Dec 21 2026): `last_24h` names what changed, its evidence and its time, and says so when the film itself is
-older. Every number in the hook, label, why line and post needs an entry in `numbers` with its source.
+are out and the speed is applied; the builder refuses a stretch with a jump in it and says where the jump is. The video shows something
+new since the project's last posted video; there is no age limit (owner Thu Dec 31 2026, in place of the 24 hours of Dec 21). `update` names
+what is new, its evidence and its time, and says so when the film itself is older. Every number in the hook, label, why line and post needs an entry in `numbers` with its source.
 
 ## The daily run
 
-1. **About 12:30 PM, ping.** The posting session reads the rotation (`common.project_for`) and sends the day's project session one
-   message: "Today is your X video day: read <this SKILL.md>, answer the prompt in 'Research direction and novelty', pick ONE film that shows
-   that contribution, of your project's own output, one unbroken shot, from work of
-   the LAST 24 HOURS, never posted before, write facts.json into <facts dir>/<date>/, run make_single_shot.py and compare_refs.py on it
+1. **About 12:30 PM, ask.** The posting session asks each Claude Code session in the rotation (and itself): "Any new update since your last
+   posted video?", naming that video's date from the posts log, or "none posted yet". The day's project (`common.project_for`) makes the
+   video when it has an update; else the next project in the rotation that has one does; with no update anywhere, no video that day. That
+   session then gets one message: "Today is your X video day: read <this SKILL.md>, answer the prompt in 'Research direction and novelty', pick ONE film that shows
+   that contribution, of your project's own output, one unbroken shot, of
+   something new since your last posted video, never posted before, write facts.json into <facts dir>/<date>/, run make_single_shot.py and compare_refs.py on it
    until both pass, and reply with the folder. No chart, no still picture." When the day's project is the posting project itself, it picks
    the film itself.
 2. **Build and check.** `python3 -I make_single_shot.py <facts.json>` then `python3 -I check_video.py <folder> --root <posting
@@ -138,7 +140,7 @@ older. Every number in the hook, label, why line and post needs an entry in `num
 | ⚙️ Script | 🛑 Refuses |
 |---|---|
 | [shot builder](make_single_shot.py) | facts that break a text rule, a still picture as source, a jump inside the shot, a crop enlarged over 2 times, words that do not fit |
-| [daily check](check_video.py) | any cut, moving by itself less than the lowest single-shot reference, nothing moving in the first second, a still stretch over 2.5 s, wrong length, size or format, sound, any text rule, a stretch of film posted before; selftest 26/26 |
+| [daily check](check_video.py) | any cut, moving by itself less than the lowest single-shot reference, nothing moving in the first second, a still stretch over 2.5 s, wrong length, size or format, sound, any text rule, a stretch of film posted before; selftest 28/28 |
 | [comparison](compare_refs.py) | (used by both) a zoom over a chart 0%, a moving thing 79%, two joined shots and a frozen picture: selftest 4/4; our 3 zoom videos refused |
 | [post gate](x_post_gate.py) | (PreToolUse, Claude in Chrome tools) any click, typing, upload or page open until the owner tapped "Post it" on the question naming this video's fingerprint, within 60 minutes, or a poster session holds approved.json for that exact file (3 hours); reading a page stays allowed; active only with `post_route` chrome; selftest 13/13 |
 | [approval record](approve_record.py) | writing approved.json when the chat holds no owner "Post it" tap for the video that last passed the checks |

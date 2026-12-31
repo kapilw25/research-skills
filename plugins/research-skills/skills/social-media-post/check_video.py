@@ -120,7 +120,7 @@ def selftest():
     good = {"novelty": nov, "project": "Demo", "date": "2026-12-24", "film": film, "hook": "3 of 4 runs fail",
             "cta": {"command": "git clone https://github.com/a/b", "why": "Replay the runs"},
             "post": "3 of 4 runs fail at step 2. Why?", "reply": "Code: git clone https://github.com/a/b", "numbers": {"3": "t", "4": "t", "2": "t"},
-            "last_24h": {"what": "step 2 rerun", "evidence": "abc1234", "time": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}}
+            "update": {"what": "step 2 rerun", "evidence": "abc1234", "time": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}}
     prof = dict(common.DEFAULTS, banned_words=["CVPR"])
     cases = [("good facts", {}, True), ("link in the main post", {"post": "3 of 4 fail at step 2, see https://x.co/a. Why?"}, False),
              ("handle in the main post", {"post": "3 of 4 fail at step 2 @lab. Why?"}, False),
@@ -141,8 +141,10 @@ def selftest():
              ("novelty source missing", {"novelty": dict(nov, source="nowhere.json")}, False),
              ("novelty source outside the repo", {"novelty": dict(nov, source="/etc/hostname")}, False),
              ("novelty source is the film", {"novelty": dict(nov, source="film.mp4")}, False),
-             ("work 3 days old", {"last_24h": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}}, False),
-             ("no last-24h line", {"last_24h": {}}, False)]
+             ("work 3 days old (no age limit since Dec 31 2026)", {"update": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}}, True),
+             ("work dated in the future", {"update": {"what": "x", "evidence": "y", "time": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()}}, False),
+             ("the old name last_24h", {"update": {}, "last_24h": good["update"]}, True),
+             ("no update line", {"update": {}}, False)]
     bad = 0
     for name, change, want in cases:
         f = dict(good, **change); f["_dir"] = tmp
