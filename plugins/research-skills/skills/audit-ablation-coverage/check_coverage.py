@@ -20,7 +20,9 @@ every sentence at most "max_numbers_sentence" (2); interval ends count, citation
 inside names (Llama-3.1-8B, GSM8K, 5-shot) do not.
 Exit code: 1 if any finished experiment is MISSED or APPENDIX in a draft that plans it, or a body paragraph or sentence is over its
 number limit, else 0.
-    python3 check_coverage.py --selftest     # the number counter on fixed cases"""
+    python3 check_coverage.py --selftest     # the number counter on fixed cases
+    python3 check_coverage.py --visuals      # remake the profile's pictures (one picture of every ablation, the boxed paper print)
+    python3 check_coverage.py --links        # their GitHub links, pinned to the last commit; refuses a file that is not pushed"""
 import argparse
 import glob
 import html
@@ -367,6 +369,36 @@ def table(rows, header, widths):
     return "\n".join(out + [line])
 
 
+def git(root, *a):
+    return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True).stdout.strip()
+
+
+def visuals(cfg, root, links):
+    """Profile key "visuals": [{"name", "cmd", "out": [files]}], in order. Without links: run each cmd from the root and refuse a file it did not
+    rewrite. With links: one line per file, view and download, pinned to the commit that holds it."""
+    jobs = cfg.get("visuals")
+    if not jobs:
+        sys.exit('FATAL: the profile has no "visuals" list (SKILL.md, Step 6)')
+    if links:
+        repo = re.sub(r"^(?:https://(?:[^@/]*@)?github\.com/|git@github\.com:)|\.git$", "", git(root, "remote", "get-url", "origin"))
+        for j in jobs:
+            for o in j["out"]:
+                sha = git(root, "log", "-1", "--format=%H", "--", o)
+                if not sha or git(root, "status", "--porcelain", "--", o) or not git(root, "branch", "-r", "--contains", sha):
+                    sys.exit(f"REFUSED: {o} is not committed and pushed yet")
+                print(f"{j['name']}: {Path(o).name}\n  view      https://github.com/{repo}/blob/{sha}/{o}\n  download  https://github.com/{repo}/raw/{sha}/{o}")
+        return
+    for j in jobs:
+        before = {o: (root / o).stat().st_mtime_ns if (root / o).exists() else 0 for o in j["out"]}
+        print(f"== {j['name']}: {j['cmd']}", flush=True)
+        if subprocess.run(j["cmd"], shell=True, cwd=root).returncode:
+            sys.exit(f"REFUSED: {j['name']} failed")
+        stale = [o for o in j["out"] if not (root / o).exists() or (root / o).stat().st_mtime_ns == before[o]]
+        if stale:
+            sys.exit(f"REFUSED: {j['name']} did not write {', '.join(stale)}")
+    print("made: " + ", ".join(o for j in jobs for o in j["out"]))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("drafts", nargs="*")
@@ -374,6 +406,8 @@ def main():
     ap.add_argument("--root", help="project root the profile's paths are relative to (default: the folder holding .claude/)")
     ap.add_argument("--json")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--visuals", action="store_true", help="remake the profile's pictures")
+    ap.add_argument("--links", action="store_true", help="GitHub links of the profile's pictures")
     a = ap.parse_args()
     if a.selftest:
         selftest()
@@ -382,6 +416,9 @@ def main():
         sys.exit(f"FATAL: no .claude/skill-profiles/{SKILL}.md above {Path.cwd()} (or pass --profile)")
     cfg = load_profile(prof)
     root = Path(a.root).resolve() if a.root else (prof.resolve().parents[2] if prof.resolve().parent.name == "skill-profiles" else Path.cwd())
+    if a.visuals or a.links:
+        visuals(cfg, root, a.links)
+        return
     todo, plan, results, arms = inventory(cfg, root)
     drafts = []
     tmp = None

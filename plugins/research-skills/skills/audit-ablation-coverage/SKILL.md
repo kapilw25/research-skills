@@ -1,7 +1,7 @@
 ---
 name: audit-ablation-coverage
 description: Inventory every ablation and experiment a research repo has finished, is running, has queued or plans (from the TODO tables, results folders, config registries and queue files named in the project's profile), then check each one against the BODY of one or more paper PDFs (local paths or GitHub PDF URLs; the body ends at the first Limitations, References, Ethics or Appendix heading) and classify it per draft as COVERED in a table, a figure or a mention, APPENDIX (shown only after the page limit), MISSED (finished but absent), PENDING placeholder, SKIPPED by a documented choice, or not yet run. Also refuses body paragraphs that print more than 4 numbers or a sentence with more than 2, so results stay readable. Prints an experiment x draft matrix, the finished results that are missing or only mentioned where a table would fit, the evidence per cell, and every inventory entry no experiment claims. Use before a submission or rebuild, after a GPU result lands, when drafts for several venues diverge, and when the owner says ablation, coverage, missing result, what is in the paper, results per draft, appendix, page limit, too many numbers or hard to read.
-argument-hint: [draft.pdf | https://github.com/<user>/<repo>/blob/<branch>/<path>.pdf ...]
+argument-hint: [visuals | draft.pdf | https://github.com/<user>/<repo>/blob/<branch>/<path>.pdf ...]
 ---
 
 # /audit-ablation-coverage: is every finished result in the body of every draft that should carry it, in readable prose?
@@ -88,6 +88,24 @@ table's `ignore` list; no inventory row is dropped silently.
 
 This skill reports. Adding a result to a draft or thinning its numbers is a paper edit and goes through the project's normal build
 and gates (page limit, tone, provenance of every moved number).
+
+## Step 6: the two pictures (`/research-skills:audit-ablation-coverage visuals`)
+
+Owner, Sat Jan 2 2027: "how /research-skills:audit-ablation-coverage skill can be called to create these 2 [updated] files". The argument
+`visuals` skips Steps 1 to 5 and remakes what the profile's `visuals` list names:
+
+| 🖼️ File | 🧩 Holds |
+|---|---|
+| one picture | every ablation as a row: what was tried, what was seen, where it stands in the body |
+| boxed print | the body pages with a numbered red box per ablation and the reviewers' exact words below each page |
+
+1. Update the project's own list of ablations first: a new finished run gets a row, an open run goes in the open list (it is printed in red).
+2. Build the paper (while a run is open: the red draft, with its TODO and n/a).
+3. `python3 -I <this skill's folder>/check_coverage.py --visuals` from the project root. It stops on a wrong quote or a passage that is not in the PDF.
+4. Open every page before sending, commit and push, then `--links` prints the view and download link of each file, pinned to the commit.
+
+Profile key: `"visuals": [{"name": "boxed print", "cmd": "venv/bin/python make_print.py", "out": ["docs/print.pdf"]}]`. The commands belong to
+the project, because only it knows its ablations, its reviews and its page layout.
 
 Sources for the number limits: European Science Editing's text-table guidance (a sentence stops being effective when more than 2
 numbers are compared; use a table), https://bg.pw.edu.pl/dane/e_learning/Appendix_Text_tables.pdf; LSE Writing for Research,
